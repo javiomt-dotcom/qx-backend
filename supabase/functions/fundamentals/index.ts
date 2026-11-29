@@ -1,6 +1,6 @@
 // Tablero fundamental QX (aparte del motor de trading). Junta datos de empresa para la página docs/fundamental/.
 // Las llaves viven sólo aquí (secretos de Supabase): FINNHUB_KEY, ALPACA_KEY / ALPACA_SECRETO, ALPHAVANTAGE_KEY (opcional).
-// Sólo contesta a correos aprobados (qx_allowed). verify_jwt va apagado porque la función revisa la sesión ella misma
+// Sólo contesta a correos aprobados o invitados anónimos (qx_allowed; invitados con topes diarios, qx_guest_take). verify_jwt va apagado porque la función revisa la sesión ella misma
 // y así GET ?selftest=1 (sin datos de nadie, sólo si cada fuente responde) se puede revisar desde fuera.
 //
 // POST { action: "company", symbol }       -> perfil, métricas Finnhub, analistas, próximo reporte, estados EDGAR, precios 5 años
@@ -455,6 +455,11 @@ async function selftest() {
   });
 }
 
+// [por invitado al día, todos los invitados juntos al día]; el copiloto gasta créditos de Claude
+const GUEST_LIMITS: Record<string, [number, number?]> = {
+  company: [40], history: [30], brief: [60], search: [100], copilot: [3, 30],
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = new URL(req.url);
@@ -473,6 +478,12 @@ Deno.serve(async (req) => {
 
   let body: any = {};
   try { body = await req.json(); } catch { /* vacío */ }
+  // invitados (usuarios anónimos): topes diarios por acción; a los correos aprobados no se les cuenta nada
+  const lim = GUEST_LIMITS[String(body.action)];
+  if (lim) {
+    const { data: okTake, error: eTake } = await sb.rpc("qx_guest_take", { kind: String(body.action), per_user: lim[0], all_guests: lim[1] ?? null });
+    if (eTake || okTake !== true) return json({ error: "limite_invitado" }, 429);
+  }
   const clean = (x: unknown) => String(x ?? "").trim().toUpperCase();
   try {
     switch (body.action) {

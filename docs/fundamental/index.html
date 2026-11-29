@@ -200,7 +200,7 @@ details.gl summary{cursor:pointer;color:var(--amber);font:600 13px var(--display
 details.gl dl{margin:6px 0 0}
 details.gl dt{color:var(--fg);font-weight:600;margin-top:8px}
 details.gl dd{margin:2px 0 0;color:var(--muted);font-size:11.5px}
-section[hidden]{display:none}
+section[hidden],nav.mob[hidden],.badge[hidden]{display:none!important}
 
 /* mi perfil */
 .badge{border:1px solid #6b4429;color:var(--amber);background:none;border-radius:3px;padding:4px 8px;font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
@@ -326,14 +326,17 @@ th{font-size:11px}
 <div id="auth" class="login" hidden>
   <div class="brand"><b>QX</b><span>Fundamental</span></div>
   <div class="p">
-    <div class="ph"><h2>Acceso</h2><small>la misma cuenta de la app QX</small></div>
+    <div class="ph"><h2>Acceso</h2><small>invitado o cuenta de la app QX</small></div>
     <div class="pb">
+      <button class="btn pri" id="bGuest" style="width:100%">Entrar como invitado</button>
+      <p class="note">Sin correo ni contraseña. Tu portafolio, favoritos y perfil quedan sólo en este navegador y nadie más los ve. Los invitados tienen un tope diario de consultas (el copiloto IA, 3 preguntas al día).</p>
+      <p class="note" style="margin-top:14px">¿Tienes cuenta de la app QX?</p>
       <label for="em">Correo</label>
       <input id="em" type="email" autocomplete="username" inputmode="email" autocapitalize="off">
       <label for="pw">Contraseña</label>
       <input id="pw" type="password" autocomplete="current-password">
       <div class="err" id="aerr"></div>
-      <button class="btn pri" id="bIn" style="width:100%">Entrar</button>
+      <button class="btn" id="bIn" style="width:100%">Entrar</button>
       <p class="note">Usa el mismo correo y contraseña con los que entras a la app QX.</p>
     </div>
   </div>
@@ -341,7 +344,7 @@ th{font-size:11px}
 
 <div id="app" hidden>
   <div class="top">
-    <div class="brand"><b>QX</b><span>Fundamental</span></div>
+    <div class="brand"><b>QX</b><span>Fundamental</span><span class="badge" id="guestTag" hidden style="cursor:default">invitado</span></div>
     <div class="tabs" role="tablist" id="tabs">
       <button data-t="buscar" aria-selected="true">Buscar empresa</button>
       <button data-t="port">Mi portafolio</button>
@@ -457,15 +460,20 @@ let CUR = null, DCF = null, CH_RANGE = 5;
 
 async function call(body){
   const {data, error} = await sb.functions.invoke("fundamentals", {body});
-  if (error){ let m = error.message; try{ m = (await error.context.json()).error || m; }catch(e){} throw new Error(m === "no_autorizado" ? "Tu correo no está autorizado" : m); }
+  if (error){ let m = error.message; try{ m = (await error.context.json()).error || m; }catch(e){} throw new Error(m === "no_autorizado" ? "Tu correo no está autorizado" : m === "limite_invitado" ? (body.action === "copilot" ? "Llegaste al tope de preguntas al copiloto para invitados por hoy. Vuelve mañana." : "Llegaste al tope diario de consultas para invitados. Vuelve mañana.") : m); }
   return data;
 }
 
 // ---------------- sesión ----------------
 async function boot(){
   const {data:{session}} = await sb.auth.getSession();
-  if (!session){ $("auth").hidden = false; $("app").hidden = true; $("mob").hidden = true; return; }
-  USER = session.user; $("auth").hidden = true; $("app").hidden = false; $("mob").hidden = false;
+  if (!session){
+    $("auth").hidden = false; $("app").hidden = true; $("mob").hidden = true;
+    // un link con ?invitado entra directo como invitado: https://javiomt-dotcom.github.io/qx-backend/fundamental/?invitado
+    if (/[?&]invitado\b/.test(location.search) && !boot.tried){ boot.tried = true; $("bGuest").click(); }
+    return;
+  }
+  USER = session.user; $("guestTag").hidden = !USER.is_anonymous; $("auth").hidden = true; $("app").hidden = false; $("mob").hidden = false;
   await loadUserData();
   const h = (location.hash||"").slice(1).toUpperCase();
   renderRecent(); renderIdeas();
@@ -482,7 +490,16 @@ $("bIn").onclick = async () => {
   if (error) $("aerr").textContent = "No se pudo entrar: " + error.message; else boot();
 };
 $("pw").addEventListener("keydown", e => { if (e.key==="Enter") $("bIn").click(); });
-$("bOut").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$("bGuest").onclick = async () => {
+  $("aerr").textContent = "";
+  const {error} = await sb.auth.signInAnonymously();
+  if (error){ $("auth").hidden = false; $("aerr").textContent = /disabled|not enabled|Anonymous/i.test(error.message) ? "El acceso de invitado todavía no está encendido. Avísale a Javier." : "No se pudo entrar: " + error.message; }
+  else boot();
+};
+$("bOut").onclick = async () => {
+  if (USER && USER.is_anonymous && !confirm("Si sales del modo invitado se borran tu portafolio, favoritos y perfil de este navegador. ¿Salir?")) return;
+  await sb.auth.signOut(); location.reload();
+};
 
 async function loadUserData(){
   const [s, p, f] = await Promise.all([
