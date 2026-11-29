@@ -101,7 +101,7 @@ Los workflows aceptan los nombres de Javier o los estándar: `ALPACA_KEY` (o `AL
 
 ## 9. App de iPhone
 
-PWA en `docs/` (index.html, sw.js, manifest, `vendor/supabase.js` local). Entra con correo y contraseña; los datos llegan por la RPC `qx_app()` y sólo para correos en `qx_viewers` (agrega correos sólo cuando Javier los nombre). Precios en vivo cada 15 s con el mercado abierto vía la Edge Function `quotes`. "Mis posiciones" guarda compras por usuario en `user_positions`.
+PWA en `docs/` (index.html, sw.js, manifest, `vendor/supabase.js` local). Entra con correo y contraseña (correos en `qx_viewers`, agrega correos sólo cuando Javier los nombre) o con «Entrar como invitado» (usuario anónimo de Supabase; link directo `?invitado`). Los datos llegan por la RPC `qx_app()`. Invitados: ven lo mismo que todos, sus posiciones/favoritos/perfil quedan separados por RLS, precios cada 15 s y topes diarios en `fundamentals` (`qx_guest_take`, tabla `qx_guest_usage`; copiloto 3 por invitado y 30 entre todos). SQL en `supabase/guest.sql`; se apaga con el interruptor "Allow anonymous sign-ins" de Supabase. Precios en vivo cada 15 s con el mercado abierto vía la Edge Function `quotes`. "Mis posiciones" guarda compras por usuario en `user_positions`.
 
 ## 10. Cómo hacer cambios
 

@@ -1,4 +1,4 @@
-// Precios para la app QX: guarda las llaves de Alpaca en el servidor y sólo contesta a correos aprobados (qx_viewers).
+// Precios para la app QX: guarda las llaves de Alpaca en el servidor y sólo contesta a correos aprobados (qx_viewers) o invitados anónimos (qx_allowed).
 // body: { symbols: ["AAPL", ...], opens: [{ s: "AAPL", d: "2026-10-20" }, ...] }
 //  quotes[s] = precio actual, cierre previo, apertura y cierre de la última sesión
 //    last: la última operación en IEX si tiene menos de 60 s; si no, el punto medio compra/venta de IEX
@@ -23,6 +23,10 @@ const FRESH_S = 60, MAX_SPREAD = 0.01;
 // cliente y permiso se reutilizan mientras la función siga caliente: menos viajes por consulta
 const ALLOW_TTL = 60_000;
 const allowCache = new Map<string, number>();
+
+// --- Alpaca: caché corta por símbolo, compartida entre usuarios mientras la instancia siga caliente ---
+const SNAP_TTL_MS = 4_000;
+const snapCache = new Map<string, { v: any; got: number }>();
 
 // --- Finnhub: caché por símbolo y presupuesto de consultas por minuto (por instancia caliente) ---
 const FH_PER_MIN = 50, FH_MAX_CALL = 8, FH_TTL_MS = 10_000;
@@ -86,13 +90,22 @@ Deno.serve(async (req) => {
   const symbols = [...new Set((body.symbols ?? []).map((s: unknown) => String(s).toUpperCase()).filter((s: string) => SYM.test(s)))].slice(0, 80) as string[];
   const quotes: Record<string, unknown> = {};
   if (symbols.length) {
+    // varios usuarios (invitados incluidos) ven los mismos símbolos: sólo se piden a Alpaca los que no se pidieron hace < SNAP_TTL_MS
+    const t0 = Date.now();
+    const need = symbols.filter((s) => t0 - (snapCache.get(s)?.got ?? 0) > SNAP_TTL_MS);
     const [r] = await Promise.all([
-      fetch(`https://data.alpaca.markets/v2/stocks/snapshots?feed=iex&symbols=${encodeURIComponent(symbols.join(","))}`, { headers: H }),
+      need.length ? fetch(`https://data.alpaca.markets/v2/stocks/snapshots?feed=iex&symbols=${encodeURIComponent(need.join(","))}`, { headers: H }) : Promise.resolve(null),
       fhKey ? finnhub(symbols, fhKey) : Promise.resolve(),
     ]);
-    if (!r.ok) return json({ error: `alpaca_${r.status}` }, 502);
+    if (r && !r.ok) return json({ error: `alpaca_${r.status}` }, 502);
+    if (r) {
+      const got = Date.now();
+      if (snapCache.size > 2000) snapCache.clear();
+      for (const [s, v] of Object.entries<any>(await r.json())) snapCache.set(s, { v, got });
+    }
     const now = Date.now();
-    for (const [s, v] of Object.entries<any>(await r.json())) {
+    const snaps = symbols.map((s) => [s, snapCache.get(s)?.v] as [string, any]).filter(([, v]) => v);
+    for (const [s, v] of snaps) {
       let b: { last: number; src: string; age: number | null } = best(v, now);
       const f = fhCache.get(s);
       if (f && (now - f.t) / 1000 < (b.age ?? Infinity)) b = { last: f.p, src: "finnhub", age: Math.round((now - f.t) / 1000) };

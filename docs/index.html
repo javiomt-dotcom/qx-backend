@@ -87,7 +87,7 @@ nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:re
 nav button{background:none;border:0;border-top:2px solid transparent;padding:7px 0 5px;font:600 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
 nav button svg{width:20px;height:20px}
 nav button[aria-selected="true"]{color:var(--amber);border-top-color:var(--amber)}
-section[hidden]{display:none}
+section[hidden],nav[hidden]{display:none}
 .acts{display:flex;gap:8px;justify-content:center;margin-top:12px}
 .btn{border:1px solid var(--rule);background:var(--panel-2);border-radius:3px;padding:8px 14px;font:600 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--fg)}
 .btn.pri{background:var(--amber);border-color:var(--amber);color:#111}
@@ -111,15 +111,18 @@ details.add summary::-webkit-details-marker{display:none}
 <div id="auth" class="login" hidden>
   <div class="brand"><b>QX</b><span>Terminal cuantitativa</span></div>
   <div class="p">
-    <div class="ph"><h2>Acceso</h2><small>solo cuentas autorizadas</small></div>
+    <div class="ph"><h2>Acceso</h2><small>invitado o cuenta</small></div>
     <div class="pb">
+      <button class="btn pri" id="bGuest" style="width:100%">Entrar como invitado</button>
+      <p class="note">Sin correo ni contraseña. Ves la lista, los resultados y las noticias; lo que anotes en «Mis posiciones» queda sólo en este teléfono y nadie más lo ve.</p>
+      <p class="note" style="margin-top:14px">¿Tienes cuenta autorizada?</p>
       <label for="em">Correo</label>
       <input id="em" type="email" autocomplete="username" inputmode="email" autocapitalize="off">
       <label for="pw">Contraseña</label>
       <input id="pw" type="password" autocomplete="current-password">
       <div class="err" id="aerr"></div>
       <div style="display:flex;gap:8px">
-        <button class="btn pri" id="bIn" style="flex:1">Entrar</button>
+        <button class="btn" id="bIn" style="flex:1">Entrar</button>
         <button class="btn" id="bUp" style="flex:1">Crear cuenta</button>
       </div>
       <p class="note">La primera vez toca «Crear cuenta», confirma el correo que te llega y regresa a entrar.</p>
@@ -129,7 +132,7 @@ details.add summary::-webkit-details-marker{display:none}
 
 <div id="app" hidden>
   <div class="top">
-    <div class="brand"><b>QX</b><span>Swing 5 días</span><span class="paper">papel</span></div>
+    <div class="brand"><b>QX</b><span>Swing 5 días</span><span class="paper">papel</span><span class="paper" id="guestTag" hidden>invitado</span></div>
     <span class="pill" id="pill"><i></i><span>—</span></span>
   </div>
   <div class="strip" id="strip"></div>
@@ -173,7 +176,8 @@ let D = null, Q = {}, QAT = null, QERR = "", qTimer = null, qBusy = false, MP = 
 const ny = () => new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"}));
 function marketOpen(){ const t = ny(), m = t.getHours()*60 + t.getMinutes(), w = t.getDay(); return w>0 && w<6 && m >= 9*60+30 && m < 16*60; }
 const live = () => QAT && marketOpen();
-const POLL_MS = 5000;   // cada 5 s con el mercado abierto (antes 15 s)
+let GUEST = false;      // usuario anónimo (entró con «Entrar como invitado»)
+const POLL_MS = 5000;   // cada 5 s con el mercado abierto (antes 15 s); invitados cada 15 s para cuidar la cuota de Alpaca
 async function quotes(force){
   if (!D || $("app").hidden || document.hidden || qBusy) return;
   const open = marketOpen();
@@ -197,7 +201,7 @@ async function quotes(force){
   render();
 }
 const todayNY = () => new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
-function liveLoop(){ clearInterval(qTimer); quotes(); qTimer = setInterval(quotes, POLL_MS); }
+function liveLoop(){ clearInterval(qTimer); quotes(); qTimer = setInterval(quotes, GUEST ? 15000 : POLL_MS); }
 
 function show(which){ $("auth").hidden = which!=="auth"; $("app").hidden = which!=="app"; $("nav").hidden = which!=="app"; }
 function tab(t){
@@ -412,11 +416,23 @@ async function auth(kind){
   start();
 }
 $("bIn").onclick = () => auth("in"); $("bUp").onclick = () => auth("up");
+async function guest(){
+  $("aerr").style.color = ""; $("aerr").textContent = "";
+  const {error} = await sb.auth.signInAnonymously();
+  if (error){ $("aerr").textContent = /disabled|not enabled|Anonymous/i.test(error.message) ? "El acceso de invitado todavía no está encendido. Avísale a Javier." : "No se pudo entrar: " + error.message; show("auth"); return; }
+  start();
+}
+$("bGuest").onclick = guest;
 $("pw").addEventListener("keydown", e => { if (e.key==="Enter") auth("in"); });
 $("bRef").onclick = () => load().then(() => quotes(true));
-$("bOut").onclick = async () => { clearInterval(qTimer); await sb.auth.signOut(); try{ localStorage.removeItem("qx_cache"); }catch(e){} show("auth"); };
+$("bOut").onclick = async () => {
+  if (GUEST && !confirm("Si sales del modo invitado se borra lo que anotaste en «Mis posiciones». ¿Salir?")) return;
+  clearInterval(qTimer); await sb.auth.signOut(); try{ localStorage.removeItem("qx_cache"); }catch(e){} show("auth"); };
 
 async function start(){
+  const {data:{session}} = await sb.auth.getSession();
+  GUEST = !!(session && session.user && session.user.is_anonymous);
+  $("guestTag").hidden = !GUEST;
   show("app");
   let t = "hoy"; try{ t = localStorage.getItem("qx_tab") || "hoy"; }catch(e){}
   tab(t);
@@ -428,7 +444,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !$
 
 (async () => {
   const {data} = await sb.auth.getSession();
-  data.session ? start() : show("auth");
+  // un link con ?invitado entra directo como invitado: https://javiomt-dotcom.github.io/qx-backend/?invitado
+  if (data.session) start(); else if (/[?&]invitado\b/.test(location.search)) guest(); else show("auth");
 })();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
