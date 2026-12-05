@@ -8,6 +8,7 @@
 // POST { action: "brief", symbols }        -> resumen ligero por símbolo (favoritos)
 // POST { action: "quotes", symbols }       -> último precio y cierre previo
 // POST { action: "search", q }             -> búsqueda de símbolo por nombre (Finnhub)
+// POST { action: "news", symbols }        -> titulares importantes del mercado y de hasta 12 empresas (Finnhub)
 // POST { action: "copilot", symbol, name, question, metrics } -> explicación en español con RAG sobre el último 10-K (Claude, ANTHROPIC_API_KEY)
 // Caché en la tabla fa_cache (sólo service role).
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -451,11 +452,10 @@ async function selftest() {
     await t("rf", async () => JSON.stringify(await riskFree()));
     await t("copilot", async () => Deno.env.get("ANTHROPIC_API_KEY") ? "llave configurada" : "falta ANTHROPIC_API_KEY");
     await t("sec10k_nvda", () => ragProbe("NVDA", { cached, cikMap, ua: UA }));
+    await t("news", async () => { const n = await news(["AAPL"]); return `ok (${n.market.length} titulares del mercado, ${(n.companies.AAPL ?? []).length} de AAPL${n.errors.length ? "; " + n.errors.join("; ") : ""})`; });
     return r;
   });
 }
-
-// [por invitado al día, todos los invitados juntos al día]; el copiloto gasta créditos de Claude
 
 // ---------- Noticias importantes (Finnhub: generales del mercado y por empresa) ----------
 // Importancia con reglas fijas y visibles: palabras clave por tema + fuente grande + qué tan reciente es.
@@ -503,6 +503,7 @@ async function news(syms: string[]) {
   return out;
 }
 
+// [por invitado al día, todos los invitados juntos al día]; el copiloto gasta créditos de Claude
 const GUEST_LIMITS: Record<string, [number, number?]> = {
   company: [40], history: [30], brief: [60], search: [100], news: [40], copilot: [3, 30],
 };
