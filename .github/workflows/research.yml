@@ -17,6 +17,7 @@ on:
           - research_profiles.py
           - research_buffett.py
           - research_growth.py
+          - research_labels.py
 
 jobs:
   research:
