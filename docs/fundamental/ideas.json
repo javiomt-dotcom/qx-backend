@@ -1,17 +1,17 @@
 {
- "asOf": "2026-11-12",
+ "asOf": "2026-12-04",
  "growth": [
   {
    "symbol": "NVDA",
-   "name": "NVIDIA Corporation",
+   "name": "NVIDIA Corporation Common Stock",
    "revG3": 1.0005,
    "epsG3": 2.0406,
-   "peg": 0.16,
+   "peg": 0.14,
    "fy": "2025"
   },
   {
    "symbol": "MELI",
-   "name": "MercadoLibre, Inc.",
+   "name": "MercadoLibre, Inc. Common Stock",
    "revG3": 0.3891,
    "epsG3": 0.6128,
    "peg": 0.61,
@@ -30,20 +30,20 @@
    "name": "Comfort Systems USA, Inc.",
    "revG3": 0.3003,
    "epsG3": 0.6175,
-   "peg": 0.62,
+   "peg": 0.65,
    "fy": "2025"
   },
   {
    "symbol": "PODD",
-   "name": "Insulet Corporation",
+   "name": "Insulet Corporation Common Stock",
    "revG3": 0.2754,
    "epsG3": 2.7383,
-   "peg": 0.15,
+   "peg": 0.14,
    "fy": "2025"
   },
   {
    "symbol": "ACGL",
-   "name": "Arch Capital Group Ltd.",
+   "name": "Arch Capital Group Ltd. Common Stock",
    "revG3": 0.2751,
    "epsG3": 0.4413,
    "peg": 0.18,
@@ -54,15 +54,15 @@
    "name": "Arista Networks",
    "revG3": 0.2715,
    "epsG3": 0.3709,
-   "peg": 2.0,
+   "peg": 1.9,
    "fy": "2025"
   },
   {
    "symbol": "MTSI",
-   "name": "MACOM Technology Solutions Holdings, Inc.",
+   "name": "MACOM Technology Solutions Holdings, Inc. Common Stock",
    "revG3": 0.2698,
    "epsG3": 0.4989,
-   "peg": 1.13,
+   "peg": 1.04,
    "fy": "2026"
   },
   {
@@ -70,20 +70,20 @@
    "name": "HEICO Corporation",
    "revG3": 0.2664,
    "epsG3": 0.244,
-   "peg": 0.27,
+   "peg": 0.3,
    "fy": "2025"
   },
   {
    "symbol": "WING",
-   "name": "Wingstop Inc.",
+   "name": "Wingstop Inc. Common Stock",
    "revG3": 0.2491,
    "epsG3": 0.5201,
-   "peg": 0.48,
+   "peg": 0.47,
    "fy": "2025"
   },
   {
    "symbol": "NXT",
-   "name": "Nextpower Inc.",
+   "name": "Nextpower Inc. Common Stock",
    "revG3": 0.2323,
    "epsG3": 6.8814,
    "peg": 0.03,
@@ -91,7 +91,7 @@
   },
   {
    "symbol": "TTD",
-   "name": "The Trade Desk, Inc.",
+   "name": "The Trade Desk, Inc. Class A Common Stock",
    "revG3": 0.2244,
    "epsG3": 1.0337,
    "peg": null,
@@ -102,7 +102,7 @@
    "name": "Amphenol Corporation",
    "revG3": 0.2231,
    "epsG3": 0.2971,
-   "peg": 1.55,
+   "peg": 1.54,
    "fy": "2025"
   },
   {
@@ -118,14 +118,14 @@
    "name": "Dynatrace, Inc.",
    "revG3": 0.2033,
    "epsG3": 0.131,
-   "peg": 6.05,
+   "peg": 6.69,
    "fy": "2025"
   }
  ],
  "garp": [
   {
    "symbol": "NXT",
-   "name": "Nextpower Inc.",
+   "name": "Nextpower Inc. Common Stock",
    "revG3": 0.2323,
    "epsG3": 6.8814,
    "peg": 0.03,
@@ -148,24 +148,24 @@
    "fy": "2025"
   },
   {
-   "symbol": "PODD",
-   "name": "Insulet Corporation",
-   "revG3": 0.2754,
-   "epsG3": 2.7383,
-   "peg": 0.15,
+   "symbol": "NVDA",
+   "name": "NVIDIA Corporation Common Stock",
+   "revG3": 1.0005,
+   "epsG3": 2.0406,
+   "peg": 0.14,
    "fy": "2025"
   },
   {
-   "symbol": "NVDA",
-   "name": "NVIDIA Corporation",
-   "revG3": 1.0005,
-   "epsG3": 2.0406,
-   "peg": 0.16,
+   "symbol": "PODD",
+   "name": "Insulet Corporation Common Stock",
+   "revG3": 0.2754,
+   "epsG3": 2.7383,
+   "peg": 0.14,
    "fy": "2025"
   },
   {
    "symbol": "ACGL",
-   "name": "Arch Capital Group Ltd.",
+   "name": "Arch Capital Group Ltd. Common Stock",
    "revG3": 0.2751,
    "epsG3": 0.4413,
    "peg": 0.18,
@@ -184,31 +184,7 @@
    "name": "HEICO Corporation",
    "revG3": 0.2664,
    "epsG3": 0.244,
-   "peg": 0.27,
-   "fy": "2025"
-  },
-  {
-   "symbol": "EME",
-   "name": "EMCOR Group, Inc.",
-   "revG3": 0.1532,
-   "epsG3": 0.5155,
-   "peg": 0.44,
-   "fy": "2025"
-  },
-  {
-   "symbol": "WING",
-   "name": "Wingstop Inc.",
-   "revG3": 0.2491,
-   "epsG3": 0.5201,
-   "peg": 0.48,
-   "fy": "2025"
-  },
-  {
-   "symbol": "PRIM",
-   "name": "Primoris Services Corporation",
-   "revG3": 0.1966,
-   "epsG3": 0.2656,
-   "peg": 0.51,
+   "peg": 0.3,
    "fy": "2025"
   },
   {
@@ -216,12 +192,36 @@
    "name": "Celestica, Inc.",
    "revG3": 0.1956,
    "epsG3": 0.7004,
-   "peg": 0.55,
+   "peg": 0.44,
+   "fy": "2025"
+  },
+  {
+   "symbol": "EME",
+   "name": "EMCOR Group, Inc.",
+   "revG3": 0.1532,
+   "epsG3": 0.5155,
+   "peg": 0.45,
+   "fy": "2025"
+  },
+  {
+   "symbol": "WING",
+   "name": "Wingstop Inc. Common Stock",
+   "revG3": 0.2491,
+   "epsG3": 0.5201,
+   "peg": 0.47,
+   "fy": "2025"
+  },
+  {
+   "symbol": "PRIM",
+   "name": "Primoris Services Corporation",
+   "revG3": 0.1966,
+   "epsG3": 0.2656,
+   "peg": 0.48,
    "fy": "2025"
   },
   {
    "symbol": "MELI",
-   "name": "MercadoLibre, Inc.",
+   "name": "MercadoLibre, Inc. Common Stock",
    "revG3": 0.3891,
    "epsG3": 0.6128,
    "peg": 0.61,
@@ -232,56 +232,56 @@
    "name": "Comfort Systems USA, Inc.",
    "revG3": 0.3003,
    "epsG3": 0.6175,
-   "peg": 0.62,
+   "peg": 0.65,
    "fy": "2025"
   },
   {
    "symbol": "MTSI",
-   "name": "MACOM Technology Solutions Holdings, Inc.",
+   "name": "MACOM Technology Solutions Holdings, Inc. Common Stock",
    "revG3": 0.2698,
    "epsG3": 0.4989,
-   "peg": 1.13,
+   "peg": 1.04,
    "fy": "2026"
   }
  ],
  "from": "2016-07-05",
- "to": "2026-11-12",
+ "to": "2026-12-04",
  "backtest": {
   "G15": {
-   "ann": 0.1151,
+   "ann": 0.1111,
    "dd": -0.4225,
-   "sharpe": 0.58,
-   "cum": 2.0846
+   "sharpe": 0.57,
+   "cum": 1.99
   },
   "GARP": {
-   "ann": 0.1296,
+   "ann": 0.1243,
    "dd": -0.3391,
-   "sharpe": 0.66,
-   "cum": 2.5274
+   "sharpe": 0.64,
+   "cum": 2.3835
   },
   "SPY": {
-   "ann": 0.1495,
+   "ann": 0.1443,
    "dd": -0.3379,
-   "sharpe": 0.88,
-   "cum": 3.2259
+   "sharpe": 0.85,
+   "cum": 3.0639
   },
   "QQQ": {
-   "ann": 0.2046,
+   "ann": 0.1975,
    "dd": -0.35,
-   "sharpe": 0.94,
-   "cum": 5.8529
+   "sharpe": 0.91,
+   "cum": 5.5167
   },
   "VUG": {
-   "ann": 0.1717,
+   "ann": 0.1644,
    "dd": -0.3561,
-   "sharpe": 0.85,
-   "cum": 4.1459
+   "sharpe": 0.82,
+   "cum": 3.8705
   }
  },
  "byYear": {
   "G15": {
    "2016": 0.0839,
-   "2017": 0.2589,
+   "2017": 0.2588,
    "2018": -0.0918,
    "2019": 0.4104,
    "2020": 0.3616,
@@ -290,7 +290,7 @@
    "2023": 0.2686,
    "2024": 0.2513,
    "2025": -0.004,
-   "2026": 0.0341
+   "2026": 0.0024
   },
   "GARP": {
    "2016": 0.0882,
@@ -299,11 +299,11 @@
    "2019": 0.3442,
    "2020": 0.3966,
    "2021": 0.2407,
-   "2022": -0.1932,
+   "2022": -0.1931,
    "2023": 0.2342,
    "2024": 0.2687,
    "2025": 0.0579,
-   "2026": -0.1128
+   "2026": -0.149
   },
   "SPY": {
    "2016": 0.0765,
@@ -316,7 +316,7 @@
    "2023": 0.2618,
    "2024": 0.2489,
    "2025": 0.1772,
-   "2026": 0.119
+   "2026": 0.0761
   },
   "QQQ": {
    "2016": 0.1026,
@@ -329,9 +329,9 @@
    "2023": 0.5485,
    "2024": 0.2558,
    "2025": 0.2077,
-   "2026": 0.1241
+   "2026": 0.0689
   }
  },
  "rules": "Ventas +15% al año (3 años) y +10% el último; utilidad y flujo libre positivos; utilidad por acción creciendo; acciones +10% o menos en 3 años. GARP: además PEG <= 2.",
- "run": "GitHub Actions 43499114839"
+ "run": 47467995893
 }
