@@ -315,4 +315,27 @@ t("perfil CNBV: categorías con riesgo y rendimiento crecientes y confirmación 
   assert.strictEqual(P.needsReview(null, null, now), false);
 });
 
+t("etiquetas: regla base fija y ajuste por perfil", () => {
+  const yrs = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
+  const ser = (f) => Object.fromEntries(yrs.map((y, i) => [y, f(i)]));
+  const sec = { series: { ni: ser(() => 100), eq: ser(() => 400), ltd: ser(() => 50), ocf: ser(() => 130), capex: ser(() => 30),
+                          sh: ser(() => 1000), rev: ser((i) => 1000 * Math.pow(1.03, i)) } };
+  const cv = Q.dcfValue(Q.dcfConservative(sec, { netDebt: 0, shares: 1000 })).equity;
+  const f = (ratio) => ({ mcap: cv * ratio, netDebt: 0, shares: 1000, financial: false });
+  assert.strictEqual(Q.tradeLabel(sec, f(0.6)).label, "C");
+  assert.strictEqual(Q.tradeLabel(sec, f(0.8)).label, "M");
+  assert.strictEqual(Q.tradeLabel(sec, f(2.1)).label, "V");
+  assert.strictEqual(Q.tradeLabel(sec, { ...f(1), financial: true }), null);
+  // perfil: muy movida para conservador -> Comprar baja a Mantener
+  const a = Q.tradeLabel(sec, f(0.6), { profile: "conservador", beta: 1.2 });
+  assert.strictEqual(a.base, "C"); assert.strictEqual(a.label, "M"); assert(a.changed && a.adj.length === 1);
+  assert.strictEqual(Q.tradeLabel(sec, f(0.6), { profile: "agresivo", beta: 1.2 }).label, "C");
+  // calidad 3/5 con perfil conservador -> Vender; con moderado se queda en Mantener
+  const weak = JSON.parse(JSON.stringify(sec)); weak.series.ni[2021] = -10; weak.series.sh[2025] = 1200;
+  const qw = Q.tradeLabel(weak, f(1));
+  assert.strictEqual(qw.q, 3); assert.strictEqual(qw.label, "M");
+  assert.strictEqual(Q.tradeLabel(weak, f(1), { profile: "conservador" }).label, "V");
+  assert.strictEqual(Q.tradeLabel(weak, f(1), { profile: "moderado" }).label, "M");
+});
+
 console.log(`\n${n} pruebas OK`);

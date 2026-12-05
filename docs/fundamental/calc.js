@@ -639,8 +639,51 @@
     return { n: v.length, cur, med, lo, hi, ratio, verdict: ratio < 0.85 ? "bajo" : ratio > 1.15 ? "alto" : "normal" };
   }
 
+  // ---------- Etiqueta Comprar / Mantener / Vender (reglas fijadas el 2026-12-05, ANTES de ver resultados) ----------
+  // Base (igual para todos, la que se probó en research_labels.py):
+  //   Comprar  = pasa las 5 reglas de calidad Buffett y vale en bolsa 75% o menos de su valor conservador.
+  //   Vender   = pasa 2 reglas o menos, o vale en bolsa 2 veces o más su valor conservador.
+  //   Mantener = lo demás.
+  // Ajuste por perfil (lo pidió Javier; reglas fijas, se muestran en la página):
+  //   1. Comprar baja a Mantener si la beta pasa el tope del perfil (rango de beta del perfil + 0.2).
+  //   2. Perfiles conservador y moderado conservador: Mantener sube a Vender si pasa 3 reglas o menos
+  //      o si su Altman Z está en zona de peligro.
+  const LABEL_TXT = { C: "Comprar", M: "Mantener", V: "Vender" };
+  function tradeLabel(sec, f, opts) {
+    opts = opts || {};
+    if (!f || f.financial || !(f.mcap > 0)) return null;
+    const cv = dcfValue(dcfConservative(sec, f));
+    const b = buffett(sec, f.mcap, cv && cv.equity);
+    const q = b.items.slice(0, 5).filter((x) => x.ok === true).length;
+    const ratio = cv && cv.equity > 0 ? f.mcap / cv.equity : null;
+    const why = [];
+    let base;
+    if (q === 5 && ratio != null && ratio <= 0.75) { base = "C"; why.push(`pasa las 5 reglas de calidad y vale en bolsa ${(ratio * 100).toFixed(0)}% de su valor conservador (margen de seguridad de 25% o más)`); }
+    else if (q <= 2 || (ratio != null && ratio >= 2)) {
+      base = "V";
+      if (q <= 2) why.push(`pasa sólo ${q} de 5 reglas de calidad`);
+      if (ratio != null && ratio >= 2) why.push(`vale en bolsa ${ratio.toFixed(1)} veces su valor conservador`);
+    } else {
+      base = "M";
+      why.push(`pasa ${q} de 5 reglas de calidad` + (ratio == null ? " y no se puede calcular su valor conservador (flujo del dueño negativo)" : ` y vale en bolsa ${ratio.toFixed(1)} veces su valor conservador`) + (q === 5 ? "; le falta margen de seguridad para Comprar" : ""));
+    }
+    let label = base;
+    const adj = [];
+    const P = opts.profile && PROFILES[opts.profile];
+    const beta = num(opts.beta);
+    if (P) {
+      const maxB = P.beta[1] + 0.2;
+      if (label === "C" && beta != null && beta > maxB) { label = "M"; adj.push(`beta ${beta.toFixed(2)}, más alta que el tope de tu perfil ${P.label} (${maxB.toFixed(2)})`); }
+      if (label === "M" && (opts.profile === "conservador" || opts.profile === "moderado_conservador")) {
+        if (q <= 3) { label = "V"; adj.push(`tu perfil ${P.label} pide 4 o más reglas de calidad`); }
+        else if (opts.altZone === "peligro") { label = "V"; adj.push(`Altman Z en zona de peligro, demasiado riesgo para tu perfil ${P.label}`); }
+      }
+    }
+    return { base, label, text: LABEL_TXT[label], baseText: LABEL_TXT[base], q, ratio, why, adj, changed: label !== base, profile: P ? P.label : null };
+  }
+
   const QX = { multiplesHistory, multipleStat, fiscalEnd, num, years, lastY, lastV, mean, median, std, cov, corr, cagr, clip, normSplits, returns, maxDrawdown, align, monthEnds, sliceYears,
-    riskStats, stockRisk, fundamentals, piotroski, altman, buffett, profitability, dcfDefaults, dcfConservative, dcfValue, dcfScenarios, dcfGrid, impliedGrowth, discountRate, capm, isFinancial,
+    riskStats, stockRisk, fundamentals, piotroski, altman, buffett, profitability, dcfDefaults, dcfConservative, dcfValue, dcfScenarios, dcfGrid, impliedGrowth, tradeLabel, LABEL_TXT, discountRate, capm, isFinancial,
     etfClass, ETF_LABEL, broadSector, assetBucket, PROFILES, portfolioSeries, riskContrib, recommendations, fmtBig };
   if (typeof module !== "undefined" && module.exports) module.exports = QX; else root.QX = QX;
 })(typeof self !== "undefined" ? self : this);
