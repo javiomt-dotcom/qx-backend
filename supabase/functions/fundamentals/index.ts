@@ -456,8 +456,55 @@ async function selftest() {
 }
 
 // [por invitado al día, todos los invitados juntos al día]; el copiloto gasta créditos de Claude
+
+// ---------- Noticias importantes (Finnhub: generales del mercado y por empresa) ----------
+// Importancia con reglas fijas y visibles: palabras clave por tema + fuente grande + qué tan reciente es.
+const NEWS_RULES: [string, number, RegExp][] = [
+  ["Fed y tasas", 3, /\b(fed|fomc|powell|rate (cut|hike)s?|interest rates?|treasury yields?|bond yields?)\b/i],
+  ["Inflación y empleo", 3, /\b(inflation|cpi|pce|payrolls?|jobs report|unemployment|jobless|gdp|recession)\b/i],
+  ["Resultados", 3, /\b(earnings|quarterly results|revenue (beat|miss)|guidance|outlook|eps)\b/i],
+  ["Fusiones", 3, /\b(merger|acquir\w*|acquisition|takeover|buyout|deal to buy)\b/i],
+  ["Riesgo legal", 3, /\b(bankrupt\w*|chapter 11|lawsuit|sued|probe|investigation|sec charges|antitrust|fraud|recall)\b/i],
+  ["Analistas", 2, /\b(upgrade[sd]?|downgrade[sd]?|price target|initiat\w+ coverage)\b/i],
+  ["Comercio y aranceles", 2, /\b(tariffs?|trade war|export (ban|controls?)|sanctions?)\b/i],
+  ["Dividendos y recompras", 1, /\b(dividend|buyback|repurchase|stock split)\b/i],
+];
+const BIG_SRC = /reuters|bloomberg|wsj|wall street journal|cnbc|marketwatch|financial times|barron|associated press|ap news|yahoo/i;
+function scoreNews(x: any, nowS: number) {
+  const txt = `${x.headline ?? ""} ${x.summary ?? ""}`;
+  const tags: string[] = []; let pts = 0;
+  for (const [tag, w, re] of NEWS_RULES) if (re.test(txt)) { tags.push(tag); pts += w; }
+  if (BIG_SRC.test(String(x.source ?? ""))) pts += 1;
+  const ageH = (nowS - Number(x.datetime || 0)) / 3600;
+  if (ageH < 12) pts += 1;
+  return { id: x.id, t: Number(x.datetime || 0), headline: String(x.headline ?? "").slice(0, 300), summary: String(x.summary ?? "").slice(0, 400),
+           source: String(x.source ?? ""), url: /^https?:\/\//.test(String(x.url ?? "")) ? String(x.url) : null, related: String(x.related ?? ""), tags, pts };
+}
+async function news(syms: string[]) {
+  const nowS = Date.now() / 1000;
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const out: any = { market: [], companies: {}, at: new Date().toISOString(), errors: [] as string[] };
+  try {
+    const g = await cached("fh:news:general", 20 * 60 * 1000, () => fh("news?category=general"));
+    const seen = new Set<string>();
+    out.market = (Array.isArray(g) ? g : []).filter((x: any) => nowS - Number(x.datetime || 0) < 3 * 86400)
+      .map((x: any) => scoreNews(x, nowS))
+      .filter((x: any) => { const k = x.headline.toLowerCase().slice(0, 60); if (!x.headline || seen.has(k)) return false; seen.add(k); return true; })
+      .sort((a: any, b: any) => b.pts - a.pts || b.t - a.t).slice(0, 25);
+  } catch (e) { out.errors.push(`mercado: ${(e as Error).message}`); }
+  const to = new Date(), from = new Date(Date.now() - 7 * 86400e3);
+  for (const s of syms) {
+    try {
+      const r = await cached(`fh:cnews:${s}:${iso(to)}`, 60 * 60 * 1000, () => fh(`company-news?symbol=${encodeURIComponent(s)}&from=${iso(from)}&to=${iso(to)}`));
+      out.companies[s] = (Array.isArray(r) ? r : []).map((x: any) => scoreNews(x, nowS))
+        .sort((a: any, b: any) => b.pts - a.pts || b.t - a.t).slice(0, 4);
+    } catch (e) { out.errors.push(`${s}: ${(e as Error).message}`); }
+  }
+  return out;
+}
+
 const GUEST_LIMITS: Record<string, [number, number?]> = {
-  company: [40], history: [30], brief: [60], search: [100], copilot: [3, 30],
+  company: [40], history: [30], brief: [60], search: [100], news: [40], copilot: [3, 30],
 };
 
 Deno.serve(async (req) => {
@@ -512,6 +559,10 @@ Deno.serve(async (req) => {
         const result = (r?.result ?? []).filter((x: any) => SYM.test(x.symbol) && !x.symbol.includes("."))
           .slice(0, 10).map((x: any) => ({ symbol: x.symbol, name: x.description, type: x.type }));
         return json({ result });
+      }
+      case "news": {
+        const syms = [...new Set((body.symbols ?? []).map(clean).filter((s: string) => SYM.test(s)))].slice(0, 12) as string[];
+        return json(await news(syms));
       }
       case "copilot": {
         const s = clean(body.symbol);

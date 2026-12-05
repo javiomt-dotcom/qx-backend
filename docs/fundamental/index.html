@@ -254,9 +254,18 @@ details.reg li{margin:6px 0;font-size:12.5px;line-height:1.45;color:var(--muted)
 .card td{padding:4px 5px}
 
 nav.mob{display:none}
+.lab{display:inline-block;font:700 12px var(--display);letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;border:1px solid;white-space:nowrap}
+.lab.C{color:var(--up);border-color:#2a6b55;background:rgba(79,199,159,.08)}.lab.M{color:var(--warn);border-color:#6b5a39;background:rgba(241,196,143,.06)}.lab.V{color:var(--down);border-color:#7a3236;background:rgba(242,103,107,.08)}
+.lab.big{font-size:22px;padding:4px 14px}
+.labbox{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+@media (max-width:560px){.labbox{grid-template-columns:1fr}}
+.labbox ul{margin:6px 0 0 18px;padding:0}.labbox li{margin:3px 0;line-height:1.45}
+.news{display:block;padding:10px 0;border-bottom:1px solid var(--rule-soft);text-decoration:none;color:var(--fg)}
+.news:last-child{border-bottom:0}.news b{display:block;font:500 14.5px var(--sans);line-height:1.4}.news:hover b{color:var(--amber)}
+.news .m{font-size:11.5px;color:var(--muted);margin-top:3px}.news .sm{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.45}
 @media (max-width:700px){
   .tabs{display:none}
-  nav.mob{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(15,17,19,.96);
+  nav.mob{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(15,17,19,.96);
     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--rule);padding:4px 4px calc(var(--safe-b) + 4px);z-index:10}
   nav.mob button{background:none;border:0;border-top:2px solid transparent;padding:7px 0 5px;font:600 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
   nav.mob button svg{width:20px;height:20px}
@@ -291,7 +300,7 @@ th{font-size:11px}
 .pc1 .sym{font-size:16px}
 .pc1 b{font:600 16px var(--mono)}
 .pcn{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pc3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.pc3{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:8px}
 .pc3 span{display:block;font-size:11.5px;color:var(--dim)}
 .pc3 b{font:600 14px var(--mono)}
 .pc4{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;font-size:12px;color:var(--muted)}
@@ -317,7 +326,7 @@ th{font-size:11px}
   .recent .chip{padding:7px 11px;font-size:13px;margin:3px 6px 3px 0}
   .seg button{padding:9px 13px;font-size:13px}
   .badge{min-height:36px}
-  nav.mob button{font:500 11px var(--sans);letter-spacing:0;text-transform:none}
+  nav.mob button{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none}
 }
 </style>
 </head>
@@ -346,9 +355,11 @@ th{font-size:11px}
   <div class="top">
     <div class="brand"><b>QX</b><span>Fundamental</span><span class="badge" id="guestTag" hidden style="cursor:default">invitado</span></div>
     <div class="tabs" role="tablist" id="tabs">
-      <button data-t="buscar" aria-selected="true">Buscar empresa</button>
-      <button data-t="port">Mi portafolio</button>
+      <button data-t="buscar" aria-selected="true">Buscar</button>
+      <button data-t="port">Portafolio</button>
       <button data-t="fav">Favoritos</button>
+      <button data-t="crec">Crecimiento</button>
+      <button data-t="news">Noticias</button>
       <button data-t="perfil">Mi perfil</button>
     </div>
     <div style="display:flex;gap:6px;align-items:center;min-width:0">
@@ -356,7 +367,7 @@ th{font-size:11px}
       <button class="btn sm" id="bOut">Salir</button>
     </div>
   </div>
-  <div class="disc">Herramienta educativa: nada de esto es una recomendación de compra o venta.<span class="dsrc"> Datos: SEC EDGAR, Finnhub, Alpaca y FRED.</span></div>
+  <div class="disc">Herramienta educativa: las etiquetas Comprar / Mantener / Vender salen de reglas automáticas y fijas, no de un asesor registrado ante la CNBV.<span class="dsrc"> Datos: SEC EDGAR, Finnhub, Alpaca y FRED.</span></div>
   <div class="banner" id="pfBanner" hidden><span>Aún no contestas tu perfil de inversionista. Con él se ajustan las observaciones y te muestro 4 o 5 portafolios modelo.</span><button class="btn sm pri" id="pfBannerGo">Contestar</button></div>
 
   <section id="t-perfil" hidden>
@@ -370,9 +381,17 @@ th{font-size:11px}
       <div class="sugg" id="sugg" hidden></div>
     </div>
     <div class="recent" id="recent"></div>
-    <button class="btn sm" id="bIdeas" type="button" style="margin-top:8px" hidden>💡 Ver ideas de crecimiento</button>
+    <button class="btn sm" id="bIdeas" type="button" style="margin-top:8px">💡 Empresas con potencial de crecimiento</button>
     <div id="co"></div>
+  </section>
+
+  <section id="t-crec" hidden>
+    <div id="crecOut"></div>
     <div id="ideas"></div>
+  </section>
+
+  <section id="t-news" hidden>
+    <div id="newsOut"></div>
   </section>
 
   <section id="t-port" hidden>
@@ -418,7 +437,7 @@ th{font-size:11px}
         </form>
         <div class="err" id="fErr"></div>
         <div class="scroll" id="favT"></div>
-        <p class="note">Toca un símbolo para ver su análisis completo. «Margen DCF» usa el mismo DCF de dos etapas de la pestaña Buscar (positivo = cotiza abajo de su valor estimado).</p>
+        <p class="note">Toca un símbolo para ver su análisis completo y por qué tiene su etiqueta (Comprar / Mantener / Vender: regla fija ajustada a tu perfil, educativa). «Margen DCF» usa el mismo DCF de dos etapas de la pestaña Buscar (positivo = cotiza abajo de su valor estimado).</p>
       </div>
     </div>
   </section>
@@ -429,6 +448,8 @@ th{font-size:11px}
   <button data-t="buscar" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Buscar</button>
   <button data-t="port"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14 3.2A9 9 0 0 1 20.8 10H14z"/></svg>Portafolio</button>
   <button data-t="fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>Favoritos</button>
+  <button data-t="crec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Crecer</button>
+  <button data-t="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>Noticias</button>
   <button data-t="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg>Perfil</button>
 </nav>
 
@@ -476,11 +497,8 @@ async function boot(){
   USER = session.user; $("guestTag").hidden = !USER.is_anonymous; $("auth").hidden = true; $("app").hidden = false; $("mob").hidden = false;
   await loadUserData();
   const h = (location.hash||"").slice(1).toUpperCase();
-  renderRecent(); renderIdeas();
-  $("bIdeas").onclick = () => {   // cierra la empresa abierta y muestra las ideas
-    CUR = null; $("co").innerHTML = ""; $("q").value = ""; history.replaceState(null, "", location.pathname);
-    $("ideas").hidden = false; $("bIdeas").hidden = true; renderIdeas(); $("ideas").scrollIntoView({behavior: "smooth", block: "start"});
-  };
+  renderRecent();
+  $("bIdeas").onclick = () => setTab("crec");
   setTab(SYM.test(h) ? "buscar" : store.get("fa_tab", EV ? "buscar" : "perfil"));
   if (SYM.test(h)) analyze(h);
 }
@@ -516,11 +534,13 @@ async function loadUserData(){
 function setTab(t){
   TAB = t; store.set("fa_tab", t);
   for (const b of document.querySelectorAll("[data-t]")) b.setAttribute("aria-selected", b.dataset.t===t ? "true" : "false");
-  for (const id of ["perfil","buscar","port","fav"]) $("t-"+id).hidden = id !== t;
+  for (const id of ["perfil","buscar","port","fav","crec","news"]) $("t-"+id).hidden = id !== t;
   $("pfBanner").hidden = !!EV || t === "perfil";
   if (t==="perfil") renderPerfil();
   if (t==="port") loadPortfolio();
   if (t==="fav") loadFav();
+  if (t==="crec") renderCrec();
+  if (t==="news") loadNews();
 }
 for (const b of document.querySelectorAll("[data-t]")) b.onclick = () => setTab(b.dataset.t);
 
@@ -581,12 +601,126 @@ async function renderIdeas(){
     <div class="scroll" style="margin-top:10px"><table><tr><th>Año</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr>${yrow(key, IDEAS_TAB === "garp" ? "Crecimiento + PEG ≤ 2" : "Canasta de crecimiento")}${yrow("SPY", "S&P 500")}${yrow("QQQ", "Nasdaq 100")}</table></div>
     <div class="lbl" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Las ${list.length} de hoy</span>
       <span class="seg" id="ideasSeg"><button data-k="growth" class="${IDEAS_TAB==="growth"?"on":""}">Más crecimiento</button><button data-k="garp" class="${IDEAS_TAB==="garp"?"on":""}">Crecimiento a precio razonable</button></span></div>
-    <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Utilidad por acción (3 años, al año)</th><th>PEG</th><th>Último 10-K</th></tr>
-      ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(x.name || "")}</td><td class="up">${pct(x.revG3,0,true)}</td><td class="${cls(x.epsG3)}">${pct(x.epsG3,0,true)}</td><td>${x.peg ? fx(x.peg,1) : "—"}</td><td class="mut">${esc(x.fy || "")}</td></tr>`).join("")}
+    <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Utilidad por acción (3 años, al año)</th><th>PEG</th><th title="Etiqueta QX con regla fija, ajustada a tu perfil">Etiqueta</th><th title="DCF de dos etapas: positivo = abajo de su valor estimado">Margen DCF</th><th>Beta</th><th>1 año</th></tr>
+      ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(x.name || "")}</td><td class="up">${pct(x.revG3,0,true)}</td><td class="${cls(x.epsG3)}">${pct(x.epsG3,0,true)}</td><td>${x.peg ? fx(x.peg,1) : "—"}</td>${crecCells(x.symbol)}</tr>`).join("")}
     </table></div>
     <p class="note">PEG aquí = P/U del último año entre el crecimiento de la utilidad por acción de los últimos 3 años; cuando ese crecimiento fue enorme (salir de pérdidas o de un año malo) el PEG sale casi 0 y exagera lo barato, porque ese ritmo casi nunca se repite. Toca un símbolo para ver su valuación por múltiplos, DCF y calidad. La lista se actualiza cuando volvemos a correr la investigación (research_growth.py). Ofrecer selecciones de acciones a clientes como recomendación puede requerir registro ante la CNBV.</p>`);
   for (const b of el.querySelectorAll("#ideasSeg button")) b.onclick = () => { IDEAS_TAB = b.dataset.k; renderIdeas(); };
   for (const a of el.querySelectorAll("[data-is]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.is); };
+}
+
+// ---------- etiquetas Comprar / Mantener / Vender ----------
+// Base fija (igual para todos) + ajuste por tu perfil activo. Reglas en calc.js (tradeLabel) y su historial en labels.json.
+let LABELS = null;
+async function loadLabels(){ if (LABELS) return LABELS; try { LABELS = await (await fetch("labels.json", {cache: "no-cache"})).json(); } catch { LABELS = {}; } return LABELS; }
+function labelOf(sec, price, metric, sector, beta, alt){
+  if (!sec || sec.none || !price) return null;
+  const f = QX.fundamentals(sec, price, metric || {}, sector);
+  if (!f || f.financial) return null;
+  const altZone = alt !== undefined ? alt : QX.altman(sec, f.mcap)?.zone;
+  return QX.tradeLabel(sec, f, {profile: EV ? EV.profile : null, beta: beta ?? metric?.beta, altZone});
+}
+const labChip = (L, big=false) => L ? `<span class="lab ${L.label}${big?" big":""}" title="${esc(L.why.concat(L.adj).join("; "))}">${L.text}</span>` : `<span class="mut" title="Sin etiqueta: ETF, banco/aseguradora o sin datos de la SEC">—</span>`;
+function labelRecordHtml(){
+  const R = LABELS || {}, g = R.groups;
+  if (!g) return `<p class="note">El historial de esta regla (backtest de 10 años con datos como se veían en cada fecha) se está calculando y aparecerá aquí.</p>`;
+  const row = (k, n) => `<tr><td class="l"><span class="lab ${k}">${n}</span></td><td class="${cls(g[k].ann - R.spy.ann)}">${pct(g[k].ann,1,true)}</td><td class="${cls(g[k].vsUni)}">${pct(g[k].vsUni,1,true)}</td><td>${fx(g[k].t)}</td><td>${g[k].beatSpy!=null ? pct(g[k].beatSpy,0) : "—"}</td><td>${fx(g[k].avgN,0)}</td></tr>`;
+  const l3 = R.last3 || {};
+  return `<div class="scroll"><table><tr><th class="l">Etiqueta base</th><th>Al año</th><th>vs promedio de acciones</th><th>t</th><th>Trimestres que ganó al S&P</th><th>Empresas</th></tr>
+    ${row("C","Comprar")}${row("M","Mantener")}${row("V","Vender")}
+    <tr><td class="l mut">Promedio de acciones</td><td>${pct(R.universe.ann,1,true)}</td><td>—</td><td></td><td></td><td></td></tr>
+    <tr><td class="l mut">S&P 500</td><td>${pct(R.spy.ann,1,true)}</td><td>—</td><td></td><td></td><td></td></tr></table></div>
+    <p class="note">Backtest ${esc(R.from||"")} a ${esc(R.to||"")} (${R.quarters||"—"} trimestres): cada trimestre se etiquetó a las 1,000 acciones más negociadas de ese momento con sus 10-K ya publicados, y se midió cuánto rindió cada grupo hasta el siguiente trimestre (con dividendos, sin costos). Una t menor a 2 quiere decir que la diferencia puede ser suerte. Últimos 3 años: Comprar ${pct(l3.C,0,true)}, Mantener ${pct(l3.M,0,true)}, Vender ${pct(l3.V,0,true)}, S&P ${pct(l3.SPY,0,true)}. El ajuste por perfil no se probó: sólo quita riesgo.</p>`;
+}
+function labelPanel(C){
+  const L = C.label;
+  if (!L) return "";
+  const P = EV ? PLABEL(EV.profile) : null;
+  return panel("Etiqueta QX", P ? `ajustada a tu perfil ${esc(P)}` : "regla base · contesta tu perfil para ajustarla", `
+    <div class="labbox"><div>${labChip(L, true)}</div><div>
+      <div><b>Por qué:</b> ${esc(L.why.join("; "))}.</div>
+      ${L.changed ? `<div style="margin-top:6px"><b>Ajuste por tu perfil:</b> la regla base dice <span class="lab ${L.base}">${L.baseText}</span>, pero ${esc(L.adj.join("; "))}.</div>` : P ? `<div class="mut" style="margin-top:6px">Tu perfil ${esc(P)} no cambia la etiqueta base.</div>` : ""}
+      <details class="gl" style="margin-top:8px"><summary>Cómo se decide</summary><ul>
+        <li><span class="lab C">Comprar</span> pasa las 5 reglas de calidad y vale en bolsa 75% o menos de su valor conservador (margen de seguridad ≥ 25%).</li>
+        <li><span class="lab V">Vender</span> pasa 2 reglas o menos, o vale en bolsa 2 veces o más su valor conservador.</li>
+        <li><span class="lab M">Mantener</span> todo lo demás.</li>
+        <li>Ajuste por perfil: Comprar baja a Mantener si la beta pasa el tope de tu perfil (su rango + 0.2). En perfiles conservador y moderado conservador, Mantener sube a Vender con 3 reglas o menos o Altman Z en peligro.</li>
+        <li>Reglas fijadas el 5-dic-2026 antes de ver resultados. Bancos, aseguradoras y ETFs no llevan etiqueta.</li></ul></details>
+    </div></div>
+    <div style="margin-top:10px">${labelRecordHtml()}</div>
+    <p class="note"><b>Aviso:</b> etiqueta automática con reglas fijas, con fines educativos. QX no está registrado como asesor en inversiones ante la CNBV (art. 225 LMV); antes de invertir revisa tu situación con un asesor registrado.</p>`, "labP");
+}
+
+// ---------- página Crecimiento: las ideas de crecimiento investigadas una por una ----------
+let CRB = null;
+async function renderCrec(){
+  $("crecOut").innerHTML = panel("Empresas con potencial de crecimiento", "investigación con reglas fijas", `
+    <p style="margin:0 0 6px">Buscamos entre las 1,000 acciones más negociadas de EE. UU. las que hoy pasan reglas de crecimiento medibles, y para cada una revisamos su valuación (DCF), su calidad, su riesgo y su etiqueta QX ajustada a tu perfil. Toca un símbolo para ver el análisis completo.</p>
+    <p class="note" style="margin:0">Crecer rápido no es lo mismo que ser buena compra: muchas de estas empresas ya cotizan caras, por eso varias salen como Mantener o Vender.</p>`);
+  await renderIdeas();
+  if (!IDEAS) return;
+  const syms = [...new Set([...(IDEAS.growth||[]), ...(IDEAS.garp||[])].map(x => x.symbol))].slice(0, 30);
+  if (!CRB || Date.now() - CRB._t > 10*60e3){
+    try { await loadLabels(); CRB = await call({action:"brief", symbols: syms}); CRB._t = Date.now(); if (TAB === "crec") renderIdeas(); } catch(e){ /* sin datos extra: la tabla queda con lo básico */ }
+  }
+}
+function crecCells(sym){
+  if (!CRB) return `<td class="mut" colspan="4"><span class="spin"></span></td>`;
+  const it = CRB.items?.[sym] || {}, m = it.metric || {}, q = CRB.quotes?.[sym] || {}, price = q.last;
+  let mos = null, L = null;
+  if (it.sec && price && !QX.isFinancial(it.profile?.sector)){
+    const fu = QX.fundamentals(it.sec, price, m, it.profile?.sector);
+    if (fu){ const v = QX.dcfValue(QX.dcfDefaults(it.sec, fu, {beta: m.beta})); if (v && v.perShare > 0) mos = 1 - price / v.perShare; }
+    L = labelOf(it.sec, price, m, it.profile?.sector);
+  }
+  const r1 = ok(m["52WeekPriceReturnDaily"]) ? m["52WeekPriceReturnDaily"]/100 : null;
+  return `<td>${labChip(L)}</td><td class="${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${pct(mos,0)}</td><td>${fx(m.beta)}</td><td class="${cls(r1)}">${pct(r1,0,true)}</td>`;
+}
+
+// ---------- página Noticias: lo importante del mercado y de tus empresas ----------
+let NW = null, NM = null;
+async function loadNews(force){
+  const el = $("newsOut");
+  if (!force && NW && Date.now() - NW._t < 10*60e3){ renderNews(); return; }
+  el.innerHTML = `<div class="empty"><span class="spin"></span>Buscando las noticias importantes del mercado y de tus empresas…</div>`;
+  const mine = [...new Set([...POS.map(p => p.symbol), ...FAV.map(f => f.symbol)])].filter(s => !QX.etfClass(s)).slice(0, 12);
+  const [a, b] = await Promise.allSettled([call({action:"news", symbols: mine}), sb.rpc("qx_app")]);
+  NW = a.status === "fulfilled" ? a.value : {error: a.reason?.message || "sin respuesta", market: [], companies: {}};
+  NM = b.status === "fulfilled" && !b.value.error ? (b.value.data?.news || null) : null;
+  NW._t = Date.now(); NW._mine = mine;
+  renderNews();
+}
+function newsItem(x){
+  const when = x.t ? new Date(x.t*1000).toLocaleString("es-MX", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
+  const tags = (x.tags||[]).map(t => `<span class="chip amb">${esc(t)}</span>`).join("");
+  const inner = `<b>${esc(x.headline)}</b><div class="m">${esc(x.source)} · ${esc(when)} ${tags}</div>${x.summary ? `<div class="sm">${esc(x.summary.slice(0, 220))}${x.summary.length > 220 ? "…" : ""}</div>` : ""}`;
+  return x.url ? `<a class="news" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<div class="news">${inner}</div>`;
+}
+function renderNews(){
+  const el = $("newsOut"); let h = "";
+  const d = NM?.day;
+  if (d){
+    const hd = d.headlines || {}, rc = hd.react || {};
+    const kpi = (k, v, c="") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
+    h += panel("Cierre del mercado", `${esc(d.d)} · ${Number(d.n||0).toLocaleString("en-US")} titulares leídos`,
+      `<div class="kpis">${kpi("S&P 500 (SPY)", pct(d.spy_ret,2,true), cls(d.spy_ret))}${kpi("Tono del día", (d.tone>=0?"+":"") + (+d.tone||0).toFixed(2), cls(d.tone))}${kpi("Acciones con noticia buena", pct(rc.pos,1,true), cls(rc.pos))}${kpi("Con noticia mala", pct(rc.neg,1,true), cls(rc.neg))}</div>
+       ${(hd.macro||[]).length ? `<div class="lbl" style="margin-top:12px">Macro</div>${hd.macro.slice(0,6).map(x => `<div class="news"><b>${esc(x)}</b></div>`).join("")}` : ""}
+       ${(hd.movers||[]).length ? `<div class="lbl" style="margin-top:12px">Lo que movió acciones</div>${hd.movers.slice(0,8).map(m => `<div class="news"><b><a href="#${esc(m.s)}" data-an="${esc(m.s)}" class="sym">${esc(m.s)}</a> <span class="${cls(m.ret)}">${pct(m.ret,1,true)}</span> · ${esc(m.h)}</b></div>`).join("")}` : ""}
+       <p class="note">Tono propio: palabras positivas menos negativas en los titulares de Benzinga (−1 a +1).</p>`);
+  }
+  const mk = NW?.market || [];
+  h += panel("Titulares importantes", "últimos 3 días", mk.length ? mk.slice(0, 15).map(newsItem).join("") : `<p class="empty">${NW?.error ? "No pude traer titulares: " + esc(NW.error) : "Sin titulares por ahora."}</p>`);
+  const mine = NW?._mine || [];
+  if (mine.length){
+    h += panel("Tus empresas", "portafolio y favoritos · últimos 7 días", mine.map(s => {
+      const xs = NW.companies?.[s] || [];
+      return `<div class="lbl" style="margin-top:10px"><a href="#${esc(s)}" data-an="${esc(s)}" class="sym">${esc(s)}</a></div>` + (xs.length ? xs.map(newsItem).join("") : `<p class="note" style="margin:4px 0">Sin noticias esta semana.</p>`);
+    }).join(""));
+  } else h += panel("Tus empresas", "", `<p class="empty">Agrega acciones a tu portafolio o a favoritos y aquí verás sus noticias de la semana.</p>`);
+  h += `<p class="note">Cómo ordenamos: cada titular suma puntos por tema (Fed y tasas, inflación y empleo, resultados, fusiones, riesgo legal: 3; analistas, aranceles: 2; dividendos y recompras: 1), +1 si viene de una fuente grande (Reuters, Bloomberg, CNBC…) y +1 si tiene menos de 12 horas. Fuentes: Finnhub y Benzinga vía Alpaca. Las noticias son contexto: en nuestra prueba de 3 años no mejoraron las predicciones. <button class="btn sm" id="bNewsR">Actualizar</button></p>`;
+  el.innerHTML = h;
+  $("bNewsR").onclick = () => loadNews(true);
+  for (const a of el.querySelectorAll("[data-an]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.an); };
 }
 
 async function analyze(sym){
@@ -601,8 +735,8 @@ async function analyze(sym){
     if (!d.prices || !d.prices.t || !d.prices.t.length){
       if (!d.profile || d.profile.empty) throw new Error(`No encontré datos para ${sym}. Revisa el símbolo (acciones y ETFs de EE. UU.).`);
     }
+    await loadLabels();
     CUR = build(d); DCF = CUR.dcfP ? {...CUR.dcfP} : null;
-    $("ideas").hidden = true; $("bIdeas").hidden = false;
     renderCompany();
   }catch(e){ $("co").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
@@ -616,7 +750,9 @@ function build(d){
   const risk = QX.stockRisk(d.prices, d.spy, rf);
   const dcfP = f && !f.financial ? QX.dcfDefaults(d.sec, f, {rf10, beta: risk?.beta5m ?? d.metric?.beta}) : null;
   const cons = f && !f.financial ? QX.dcfValue(QX.dcfConservative(d.sec, f)) : null;   // método del backtest Buffett
-  return { d, price, prof, isEtf, f, risk, rf, rf10, dcfP, cons,
+  const alt = f && !f.financial ? QX.altman(d.sec, f.mcap) : null;
+  const label = !isEtf && f && !f.financial ? QX.tradeLabel(d.sec, f, {profile: EV ? EV.profile : null, beta: risk?.beta5m ?? d.metric?.beta, altZone: alt?.zone}) : null;
+  return { d, price, prof, isEtf, f, risk, rf, rf10, dcfP, cons, label, alt,
            pio: f && !f.financial ? QX.piotroski(d.sec) : null,
            alt: f && !f.financial ? QX.altman(d.sec, f.mcap) : null };
 }
@@ -820,6 +956,7 @@ function aiWire(C){
 
 function renderCompany(){
   const C = CUR, {d, f, risk, price, prof} = C, m = d.metric || {};
+  if (C.label) C.label = QX.tradeLabel(d.sec, f, {profile: EV ? EV.profile : null, beta: risk?.beta5m ?? m.beta, altZone: C.alt?.zone});   // por si cambiaste de perfil
   const dv = DCF ? QX.dcfValue(DCF) : null;
   const name = prof.name || d.sec?.name || d.symbol;
   const inFav = FAV.some(x => x.symbol === d.symbol);
@@ -831,7 +968,7 @@ function renderCompany(){
     <div><div class="nm">${esc(name)} <span class="sym" style="font-size:18px">${esc(d.symbol)}</span></div>
       <div class="meta">${esc([C.isEtf ? (QX.ETF_LABEL[QX.etfClass(d.symbol)] || "ETF / fondo") : prof.finnhubIndustry, prof.exchange, prof.country].filter(Boolean).join(" · "))}</div>
       <div class="meta">Valor de mercado ${big(f?.mcap ?? (m.marketCapitalization ? m.marketCapitalization*1e6 : null))}${nextE ? ` · Próximo reporte <b class="amb">${esc(nextE.date)}</b>` : ""}</div></div>
-    <div class="px"><b>${money(price)}</b> <span class="${cls(d.quote?.chg)}">${pct(d.quote?.chg,2,true)}</span>
+    <div class="px">${C.label ? `<div style="margin-bottom:6px">${labChip(C.label)}</div>` : ""}<b>${money(price)}</b> <span class="${cls(d.quote?.chg)}">${pct(d.quote?.chg,2,true)}</span>
       <div class="meta">${d.quote?.day ? "sesión " + esc(d.quote.day) : ""}</div>
       ${rpos!=null ? `<div class="range" title="Rango de 52 semanas"><i style="left:calc(${(rpos*100).toFixed(1)}% - 1px)"></i></div><div class="meta" style="display:flex;justify-content:space-between"><span>${money(lo)}</span><span>52 sem.</span><span>${money(hi)}</span></div>` : ""}
       <div class="acts"><button class="btn sm" id="bFav">${inFav ? "★ En favoritos" : "☆ Favorito"}</button><button class="btn sm" id="bAddPos">+ Portafolio</button></div>
@@ -839,6 +976,7 @@ function renderCompany(){
 
   h += dataDates(C);
   h += `<div class="tiles">${verdicts(C, dv).map(v => `<div class="tile"><div class="k">${v.k}</div><div class="v ${v.c}">${esc(v.v)}</div><div class="s">${esc(v.s)}</div></div>`).join("")}</div>`;
+  h += labelPanel(C);
   if (!C.isEtf) h += panel("Copiloto IA", "explica con el 10-K de la SEC", aiHtml(C), "aiP");
   if (f) h += profitHtml(C);
 
@@ -1104,6 +1242,7 @@ async function loadPortfolio(force){
   try{
     PH = await call({action:"history", symbols: syms, years: 3}); PH._key = key; PH._t = Date.now();
     renderPortfolio();
+    loadLabels().then(() => call({action:"brief", symbols: syms.slice(0, 30)})).then(b => { PB = b; renderPosTable(); }).catch(() => {});
   }catch(e){ $("portOut").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
@@ -1123,6 +1262,11 @@ function holdingsNow(){
   });
 }
 
+let PB = null;
+function posLabel(sym, price){
+  const it = PB?.items?.[sym]; if (!it || it.profile?.etf || QX.etfClass(sym) || QX.isFinancial(it.profile?.sector)) return null;
+  return labelOf(it.sec, price ?? PB?.quotes?.[sym]?.last, it.metric || {}, it.profile?.sector);
+}
 function renderPosTable(){
   if (!POS.length){ $("posT").innerHTML = ""; return; }
   const hs = PH ? holdingsNow() : null;
@@ -1131,7 +1275,7 @@ function renderPosTable(){
     const h = hs?.find(x => x.symbol === p.symbol);
     const price = h?.price, val = price ? price * p.shares : null, pl = price && p.cost ? price / p.cost - 1 : null;
     return `<tr><td><a href="#${esc(p.symbol)}" class="sym" data-an="${esc(p.symbol)}">${esc(p.symbol)}</a><span class="sub">${esc(h?.prof?.name || h?.bucket?.label || "")}</span></td>
-      <td>${fx(+p.shares, p.shares % 1 ? 3 : 0)}</td><td>${money(p.cost)}</td><td>${money(price)}<span class="sub ${cls(h?.chg)}">${pct(h?.chg,2,true)}</span></td>
+      <td>${PB ? labChip(posLabel(p.symbol, price)) : ""}</td><td>${fx(+p.shares, p.shares % 1 ? 3 : 0)}</td><td>${money(p.cost)}</td><td>${money(price)}<span class="sub ${cls(h?.chg)}">${pct(h?.chg,2,true)}</span></td>
       <td>${money(val,0)}</td><td>${tot && val ? pct(val/tot,1) : "—"}</td><td class="${cls(pl)}">${pct(pl,1,true)}${pl!=null ? `<span class="sub ${cls(pl)}">${money((price-p.cost)*p.shares,0)}</span>` : ""}</td>
       <td><button class="x" data-ed="${p.id}" title="Editar">✎</button> <button class="x" data-del="${p.id}" title="Borrar">✕</button></td></tr>`;
   }).join("");
@@ -1140,11 +1284,11 @@ function renderPosTable(){
     const h = hs?.find(x => x.symbol === p.symbol);
     const price = h?.price, val = price ? price * p.shares : null, pl = price && p.cost ? price / p.cost - 1 : null;
     return `<div class="pcard"><div class="pc1"><a href="#${esc(p.symbol)}" class="sym" data-an="${esc(p.symbol)}">${esc(p.symbol)}</a><span class="pcn">${esc(h?.prof?.name || h?.bucket?.label || "")}</span><b>${money(val,0)}</b></div>
-      <div class="pc3"><div><span>Ganancia</span><b class="${cls(pl)}">${pct(pl,1,true)}</b></div><div><span>Peso</span><b>${tot && val ? pct(val/tot,1) : "—"}</b></div><div><span>Hoy</span><b class="${cls(h?.chg)}">${pct(h?.chg,2,true)}</b></div></div>
+      <div class="pc3"><div><span>Ganancia</span><b class="${cls(pl)}">${pct(pl,1,true)}</b></div>${PB ? `<div><span>Etiqueta</span><b>${labChip(posLabel(p.symbol, price))}</b></div>` : ""}<div><span>Peso</span><b>${tot && val ? pct(val/tot,1) : "—"}</b></div><div><span>Hoy</span><b class="${cls(h?.chg)}">${pct(h?.chg,2,true)}</b></div></div>
       <div class="pc4"><span>${fx(+p.shares, p.shares % 1 ? 3 : 0)} acciones · compra ${money(p.cost)} · precio ${money(price)}</span><span><button class="x" data-ed="${p.id}" title="Editar" aria-label="Editar ${esc(p.symbol)}">✎</button> <button class="x" data-del="${p.id}" title="Borrar" aria-label="Borrar ${esc(p.symbol)}">✕</button></span></div></div>`;
   }).join("") + (+SET.cash ? `<div class="pcard"><div class="pc1"><span class="mut">Efectivo / CETES</span><span class="pcn"></span><b>${money(+SET.cash,0)}</b></div><div class="pc4"><span>Peso ${tot ? pct(SET.cash/tot,1) : "—"}</span></div></div>` : "");
-  $("posT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th>Acciones</th><th>Compra</th><th>Precio</th><th>Valor</th><th>Peso</th><th>Ganancia</th><th></th></tr>${rows}
-    ${+SET.cash ? `<tr><td class="mut">Efectivo / CETES</td><td></td><td></td><td></td><td>${money(+SET.cash,0)}</td><td>${tot ? pct(SET.cash/tot,1) : "—"}</td><td></td><td></td></tr>` : ""}</table>`;
+  $("posT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th title="Etiqueta QX con regla fija, ajustada a tu perfil">Etiqueta</th><th>Acciones</th><th>Compra</th><th>Precio</th><th>Valor</th><th>Peso</th><th>Ganancia</th><th></th></tr>${rows}
+    ${+SET.cash ? `<tr><td class="mut">Efectivo / CETES</td><td></td><td></td><td></td><td></td><td>${money(+SET.cash,0)}</td><td>${tot ? pct(SET.cash/tot,1) : "—"}</td><td></td><td></td></tr>` : ""}</table>`;
   for (const b of $("posT").querySelectorAll("[data-del]")) b.onclick = async () => {
     if (!confirm("¿Borrar esta posición?")) return;
     await sb.from("fa_positions").delete().eq("id", b.dataset.del);
@@ -1650,7 +1794,7 @@ async function loadFav(force){
   catch(e){ $("favT").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 function renderFav(){
-  const MOS = {};
+  const MOS = {}, LAB = {};
   const rows = FAV.map(f => {
     const it = FB?.items?.[f.symbol] || {}, m = it.metric || {}, q = FB?.quotes?.[f.symbol] || {};
     const price = q.last, isEtf = it.profile?.etf || QX.etfClass(f.symbol);
@@ -1660,12 +1804,15 @@ function renderFav(){
       if (fu){ const v = QX.dcfValue(QX.dcfDefaults(it.sec, fu, {beta: m.beta})); if (v && v.perShare > 0) mos = 1 - price / v.perShare; }
     }
     MOS[f.symbol] = mos;
+    const L = isEtf || QX.isFinancial(it.profile?.sector) ? null : labelOf(it.sec, price, m, it.profile?.sector);
+    LAB[f.symbol] = L;
     const lo = m["52WeekLow"], hi = m["52WeekHigh"], pos = ok(lo) && ok(hi) && hi>lo && price ? (price-lo)/(hi-lo) : null;
     const toT = f.target && price ? f.target / price - 1 : null;
     return `<tr><td><a href="#${esc(f.symbol)}" class="sym" data-an="${esc(f.symbol)}">${esc(f.symbol)}</a><span class="sub">${esc(it.profile?.name || (isEtf ? QX.ETF_LABEL[QX.etfClass(f.symbol)] || "ETF" : ""))}</span></td>
       <td>${money(price)}</td><td class="${cls(q.chg)}">${pct(q.chg,2,true)}</td><td class="${cls(m["52WeekPriceReturnDaily"])}">${pct(ok(m["52WeekPriceReturnDaily"]) ? m["52WeekPriceReturnDaily"]/100 : null,1,true)}</td>
       <td>${pos!=null ? pct(pos,0) : "—"}</td><td>${mult(m.peTTM)}</td><td>${fx(m.beta)}</td><td>${pct(ok(m.dividendYieldIndicatedAnnual) ? m.dividendYieldIndicatedAnnual/100 : null,2)}</td>
       <td class="${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${pct(mos,0)}</td>
+      <td>${labChip(L)}</td>
       <td>${f.target ? money(f.target) : "—"}${toT!=null ? `<span class="sub ${price<=f.target?"up":"mut"}">${price<=f.target ? "¡ya está en tu precio!" : "falta " + pct(toT,1,true)}</span>` : ""}</td>
       <td class="read" style="min-width:120px">${esc(f.note||"")}</td>
       <td><button class="x" data-del="${f.id}" title="Quitar">✕</button></td></tr>`;
@@ -1675,10 +1822,10 @@ function renderFav(){
     const price = q.last, mos = MOS[f.symbol];
     const toT = f.target && price ? f.target / price - 1 : null;
     return `<div class="pcard"><div class="pc1"><a href="#${esc(f.symbol)}" class="sym" data-an="${esc(f.symbol)}">${esc(f.symbol)}</a><span class="pcn">${esc(it.profile?.name || "")}</span><b>${money(price)}</b></div>
-      <div class="pc3"><div><span>Hoy</span><b class="${cls(q.chg)}">${pct(q.chg,2,true)}</b></div><div><span>Margen DCF</span><b class="${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${pct(mos,0)}</b></div><div><span>P/U</span><b>${mult(m.peTTM)}</b></div></div>
+      <div class="pc3"><div><span>Hoy</span><b class="${cls(q.chg)}">${pct(q.chg,2,true)}</b></div><div><span>Margen DCF</span><b class="${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${pct(mos,0)}</b></div><div><span>Etiqueta</span><b>${labChip(LAB[f.symbol])}</b></div></div>
       <div class="pc4"><span>${f.target ? `Tu precio ${money(f.target)}${toT!=null ? (price<=f.target ? " · ¡ya está ahí!" : " · falta " + pct(toT,1,true)) : ""}` : "Sin precio objetivo"}${f.note ? " · " + esc(f.note) : ""}</span><span><button class="x" data-del="${f.id}" title="Quitar" aria-label="Quitar ${esc(f.symbol)}">✕</button></span></div></div>`;
   }).join("");
-  $("favT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th>Precio</th><th>Hoy</th><th>1 año</th><th title="Dónde está en su rango de 52 semanas (0% = mínimo, 100% = máximo)">Rango 52s</th><th>P/U</th><th>Beta</th><th>Div.</th><th>Margen DCF</th><th title="Precio al que te gustaría comprar">Tu precio</th><th class="l">Nota</th><th></th></tr>${rows}</table>`
+  $("favT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th>Precio</th><th>Hoy</th><th>1 año</th><th title="Dónde está en su rango de 52 semanas (0% = mínimo, 100% = máximo)">Rango 52s</th><th>P/U</th><th>Beta</th><th>Div.</th><th>Margen DCF</th><th title="Etiqueta QX con regla fija, ajustada a tu perfil">Etiqueta</th><th title="Precio al que te gustaría comprar">Tu precio</th><th class="l">Nota</th><th></th></tr>${rows}</table>`
     + (FB?.errors?.length ? `<p class="note">Algunos datos no llegaron (límite de consultas); toca Favoritos de nuevo en un minuto. ${esc(FB.errors.join("; "))}</p>` : "");
   $("favAt").textContent = FB ? "Precios " + new Date(FB.at).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}) : "";
   for (const b of $("favT").querySelectorAll("[data-del]")) b.onclick = async () => {
