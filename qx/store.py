@@ -24,6 +24,15 @@ PK = {
 JSON_COLS = {"meta", "reasons", "detail", "headlines", "themes", "weights", "skipped"}
 
 
+def clean_rows(rows):
+    """PostgREST rechaza (400) un lote si las filas no traen las mismas columnas o si hay NaN/infinito en el JSON:
+    rellena las columnas que falten con null y cambia NaN/infinito por null."""
+    import math
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    fix = lambda v: None if isinstance(v, float) and not math.isfinite(v) else v
+    return [{k: fix(r.get(k)) for k in keys} for r in rows]
+
+
 class SupabaseStore:
     def __init__(self, url=None, key=None, session=None):
         self.url = (url or C.SUPABASE_URL) + "/rest/v1"
@@ -36,8 +45,9 @@ class SupabaseStore:
     def upsert(self, table, rows, batch=2000):
         for i in range(0, len(rows), batch):
             r = self.s.post(f"{self.url}/{table}", headers={**self.h, "Prefer": "resolution=merge-duplicates,return=minimal"},
-                            params={"on_conflict": ",".join(PK[table])}, data=json.dumps(rows[i:i + batch]), timeout=120)
-            r.raise_for_status()
+                            params={"on_conflict": ",".join(PK[table])}, data=json.dumps(clean_rows(rows[i:i + batch])), timeout=120)
+            if r.status_code >= 400:          # que el error diga qué no le gustó a Supabase
+                raise requests.HTTPError(f"{r.status_code} al guardar en {table}: {r.text[:300]}", response=r)
 
     def delete(self, table, filters):
         r = self.s.delete(f"{self.url}/{table}", headers={**self.h, "Prefer": "return=minimal"}, params=filters, timeout=60)
