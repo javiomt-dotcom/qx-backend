@@ -387,7 +387,7 @@ function renderNews(){
   const stat = (k,v,cl) => `<div class="kpi"><div class="k">${k}</div><div class="v ${cl||""}">${v}</div></div>`;
   let h = panel("Noticias del día", `${day(d.d)} · ${Number(d.n||0).toLocaleString("en-US")} titulares`,
     `<div class="kpis" style="margin:6px 0 4px">${stat("SPY", pct(d.spy_ret), cls(d.spy_ret))}${stat("Tono", (d.tone>=0?"+":"")+(+d.tone||0).toFixed(2), cls(d.tone))}${stat("Noticia +", pct(rc.pos,1), cls(rc.pos))}${stat("Noticia −", pct(rc.neg,1), cls(rc.neg))}</div>
-     <p class="note" style="margin-top:4px">«Noticia + / −»: mediana del día de las acciones con titulares positivos o negativos.</p>`);
+     <p class="note" style="margin-top:4px">«Noticia + / −»: mediana del día de las acciones con titulares positivos o negativos.${hd.lang==="es"?" Titulares traducidos al español automáticamente.":""}</p>`);
   if ((hd.macro||[]).length) h += panel("Macro", "", `<div class="list">${hd.macro.map(x=>`<div>${esc(x)}</div>`).join("")}</div>`);
   if ((hd.movers||[]).length) h += panel("Lo que movió acciones", "", `<table><tbody>${hd.movers.map(m=>`<tr><td class="l"><span class="sym">${esc(m.s)}</span></td><td class="${cls(m.ret)}">${pct(m.ret,1)}</td></tr><tr><td colspan="2" class="wrap">${esc(m.h)}</td></tr>`).join("")}</tbody></table>`);
   const hist = N.hist || [], rec = hist.filter(x=>x.k<=5), pri = hist.filter(x=>x.k>5);

@@ -260,8 +260,10 @@ def trends(market_rows, daily_rows, last, sessions, min_n5=3):
     return {"themes": themes[:6], "attention": att[:8], "full": bool(n_p) and len(prior) >= 15}
 
 
-def daily(a, panel, last, sessions, store, universe=None, lookback=25, fetch=alpaca_news):
-    """Baja los titulares que falten (hasta `lookback` sesiones), los guarda y arma el resumen del día."""
+def daily(a, panel, last, sessions, store, universe=None, lookback=25, fetch=alpaca_news, translate=None):
+    """Baja los titulares que falten (hasta `lookback` sesiones), los guarda y arma el resumen del día.
+    Los titulares que se muestran se guardan en español (el tono y los temas se calculan antes, sobre el inglés)."""
+    from .translate import news_day_es, to_es
     k = sessions.index(last)
     have = {r["d"] for r in store.select("news_market", {"d": f"gte.{sessions[max(0, k - lookback)]}"})}
     want = [d for d in sessions[max(1, k - lookback + 1):k + 1] if d not in have or d == last]
@@ -277,6 +279,8 @@ def daily(a, panel, last, sessions, store, universe=None, lookback=25, fetch=alp
                 by_day.setdefault(d, []).append(n)
         for d in want:
             mk, dl = day_rows(by_day.get(d, []), d, panel, universe)
+            if d == last:                                # sólo el día que se manda; los anteriores sirven para tendencias
+                mk = news_day_es(mk, translate or to_es)
             store.upsert("news_market", [mk])
             store.delete("news_daily", {"d": f"eq.{d}"})
             store.upsert("news_daily", dl)

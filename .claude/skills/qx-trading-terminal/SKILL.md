@@ -34,6 +34,7 @@ Estructura:
 - `qx/swing.py`: estrategia swing de 5 días (versión L de la investigación).
 - `qx/earnings.py`: calendario de resultados (Alpha Vantage EARNINGS_CALENDAR).
 - `qx/news.py`: titulares Alpaca/Benzinga con léxico de tono propio.
+- `qx/translate.py`: pasa los titulares del día al español con la acción `translate` de la función `fundamentals` (Claude Haiku, caché por texto en `fa_cache`; sólo acepta la llave service role). El tono y los temas se calculan antes, sobre el inglés; el original queda en `h_en` / `macro_en`. Si falla, quedan en inglés.
 - `qx/data_alpaca.py`, `qx/store.py` (Supabase y SQLite con la misma interfaz), `qx/notify.py`, `qx/sp500.py`, `qx/config.py` (todos los parámetros).
 - `schema.sql`: tablas `symbols, bars, forecasts, picks, outcomes, daily_results, runs, swing_picks, swing_results, earnings, alerts, news_daily, news_market`.
 - Fuera de `schema.sql` (creado en Supabase por MCP): RPC `public.qx_app()` (SECURITY DEFINER), tabla `qx_viewers` y función `qx_allowed()` (acceso por correos aprobados), tabla `user_positions` (RLS por usuario) y Edge Function `quotes` (precios IEX de Alpaca y aperturas para la app).

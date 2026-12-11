@@ -8,11 +8,14 @@
 // POST { action: "brief", symbols }        -> resumen ligero por símbolo (favoritos)
 // POST { action: "quotes", symbols }       -> último precio y cierre previo
 // POST { action: "search", q }             -> búsqueda de símbolo por nombre (Finnhub)
-// POST { action: "news", symbols }        -> titulares importantes del mercado y de hasta 12 empresas (Finnhub)
+// POST { action: "news", symbols }        -> titulares importantes del mercado y de hasta 12 empresas (Finnhub), en español
+//                                            (headline_en / summary_en guardan el original; tono y temas se calculan en inglés)
+// POST { action: "translate", texts }     -> sólo con la llave service role (rutina diaria de GitHub): titulares al español
 // POST { action: "copilot", symbol, name, question, metrics } -> explicación en español con RAG sobre el último 10-K (Claude, ANTHROPIC_API_KEY)
 // Caché en la tabla fa_cache (sólo service role).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { copilot, ragProbe } from "./copilot.ts";
+import { toSpanish } from "./translate.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -452,6 +455,7 @@ async function selftest() {
     await t("rf", async () => JSON.stringify(await riskFree()));
     await t("copilot", async () => Deno.env.get("ANTHROPIC_API_KEY") ? "llave configurada" : "falta ANTHROPIC_API_KEY");
     await t("sec10k_nvda", () => ragProbe("NVDA", { cached, cikMap, ua: UA }));
+    await t("translate", async () => (await toSpanish(["Fed holds rates steady as inflation cools"], sbAdmin))[0]);
     await t("news", async () => { const n = await news(["AAPL"]); return `ok (${n.market.length} titulares del mercado, ${(n.companies.AAPL ?? []).length} de AAPL${n.errors.length ? "; " + n.errors.join("; ") : ""})`; });
     return r;
   });
@@ -500,6 +504,16 @@ async function news(syms: string[]) {
         .sort((a: any, b: any) => b.pts - a.pts || b.t - a.t).slice(0, 4);
     } catch (e) { out.errors.push(`${s}: ${(e as Error).message}`); }
   }
+  // al español: titular y resumen de todo lo que se va a mostrar, en una sola tanda (y con caché por texto)
+  const items: any[] = [...out.market, ...Object.values(out.companies).flat()];
+  try {
+    const es = await toSpanish(items.flatMap((x) => [x.headline, x.summary]), sbAdmin);
+    items.forEach((x, i) => {
+      const [h, sm] = [es[2 * i], es[2 * i + 1]];
+      if (h !== x.headline) { x.headline_en = x.headline; x.headline = h; }
+      if (sm !== x.summary) { x.summary_en = x.summary; x.summary = sm; }
+    });
+  } catch (e) { out.errors.push(`traducción: ${(e as Error).message}`); }
   return out;
 }
 
@@ -507,6 +521,19 @@ async function news(syms: string[]) {
 const GUEST_LIMITS: Record<string, [number, number?]> = {
   company: [40], history: [30], brief: [60], search: [100], news: [40], copilot: [3, 30],
 };
+
+// ¿la petición trae la llave service role? (la vieja JWT o una nueva sb_secret_)
+async function isService(auth: string, apikey: string) {
+  const tok = auth.replace(/^Bearer\s+/i, "").trim() || apikey.trim();
+  if (!tok) return false;
+  const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (svc && tok === svc) return true;
+  if (!tok.startsWith("sb_secret_")) return false;
+  try {   // una llave secreta nueva: sólo vale si Supabase la acepta y deja leer la caché (que sólo ve el service role)
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/fa_cache?select=key&limit=1`, { headers: { apikey: tok } });
+    return r.ok && ((await r.json()) as unknown[]).length > 0;
+  } catch { return false; }
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -518,6 +545,14 @@ Deno.serve(async (req) => {
 
   // permiso: sesión de un correo aprobado
   const auth = req.headers.get("Authorization") ?? "";
+  // rutina diaria (GitHub Actions) con la llave service role: sólo puede traducir
+  if (await isService(auth, req.headers.get("apikey") ?? "")) {
+    let b: any = {};
+    try { b = await req.json(); } catch { /* vacío */ }
+    if (b.action !== "translate") return json({ error: "acción no permitida" }, 403);
+    const texts = (Array.isArray(b.texts) ? b.texts : []).slice(0, 60).map((t: unknown) => String(t ?? "").slice(0, 600));
+    return json({ es: await toSpanish(texts, sbAdmin) });
+  }
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: auth } }, auth: { persistSession: false },
   });

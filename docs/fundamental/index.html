@@ -706,7 +706,7 @@ function renderNews(){
       `<div class="kpis">${kpi("S&P 500 (SPY)", pct(d.spy_ret,2,true), cls(d.spy_ret))}${kpi("Tono del día", (d.tone>=0?"+":"") + (+d.tone||0).toFixed(2), cls(d.tone))}${kpi("Acciones con noticia buena", pct(rc.pos,1,true), cls(rc.pos))}${kpi("Con noticia mala", pct(rc.neg,1,true), cls(rc.neg))}</div>
        ${(hd.macro||[]).length ? `<div class="lbl" style="margin-top:12px">Macro</div>${hd.macro.slice(0,6).map(x => `<div class="news"><b>${esc(x)}</b></div>`).join("")}` : ""}
        ${(hd.movers||[]).length ? `<div class="lbl" style="margin-top:12px">Lo que movió acciones</div>${hd.movers.slice(0,8).map(m => `<div class="news"><b><a href="#${esc(m.s)}" data-an="${esc(m.s)}" class="sym">${esc(m.s)}</a> <span class="${cls(m.ret)}">${pct(m.ret,1,true)}</span> · ${esc(m.h)}</b></div>`).join("")}` : ""}
-       <p class="note">Tono propio: palabras positivas menos negativas en los titulares de Benzinga (−1 a +1).</p>`);
+       <p class="note">Tono propio: palabras positivas menos negativas en los titulares de Benzinga en inglés (−1 a +1).${hd.lang==="es"?" Titulares traducidos al español automáticamente.":""}</p>`);
   }
   const mk = NW?.market || [];
   h += panel("Titulares importantes", "últimos 3 días", mk.length ? mk.slice(0, 15).map(newsItem).join("") : `<p class="empty">${NW?.error ? "No pude traer titulares: " + esc(NW.error) : "Sin titulares por ahora."}</p>`);
@@ -717,7 +717,7 @@ function renderNews(){
       return `<div class="lbl" style="margin-top:10px"><a href="#${esc(s)}" data-an="${esc(s)}" class="sym">${esc(s)}</a></div>` + (xs.length ? xs.map(newsItem).join("") : `<p class="note" style="margin:4px 0">Sin noticias esta semana.</p>`);
     }).join(""));
   } else h += panel("Tus empresas", "", `<p class="empty">Agrega acciones a tu portafolio o a favoritos y aquí verás sus noticias de la semana.</p>`);
-  h += `<p class="note">Cómo ordenamos: cada titular suma puntos por tema (Fed y tasas, inflación y empleo, resultados, fusiones, riesgo legal: 3; analistas, aranceles: 2; dividendos y recompras: 1), +1 si viene de una fuente grande (Reuters, Bloomberg, CNBC…) y +1 si tiene menos de 12 horas. Fuentes: Finnhub y Benzinga vía Alpaca. Las noticias son contexto: en nuestra prueba de 3 años no mejoraron las predicciones. <button class="btn sm" id="bNewsR">Actualizar</button></p>`;
+  h += `<p class="note">Cómo ordenamos: cada titular suma puntos por tema (Fed y tasas, inflación y empleo, resultados, fusiones, riesgo legal: 3; analistas, aranceles: 2; dividendos y recompras: 1), +1 si viene de una fuente grande (Reuters, Bloomberg, CNBC…) y +1 si tiene menos de 12 horas. Fuentes: Finnhub y Benzinga vía Alpaca; los titulares en inglés se traducen al español con Claude (el enlace abre la nota original). Las noticias son contexto: en nuestra prueba de 3 años no mejoraron las predicciones. <button class="btn sm" id="bNewsR">Actualizar</button></p>`;
   el.innerHTML = h;
   $("bNewsR").onclick = () => loadNews(true);
   for (const a of el.querySelectorAll("[data-an]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.an); };
