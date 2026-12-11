@@ -252,5 +252,33 @@ def test_swing_score_skips_gap():
     assert abs(got["ret"] - (0.0 + (0.10 - SW.COST)) / 2 / SW.HOLD) < 1e-9, got
 
 
+def test_news_spanish():
+    from qx import translate as T
+    fake = lambda xs: ["ES:" + x for x in xs]
+    mk = {"d": "2026-10-21", "headlines": {"movers": [{"s": "AAA", "h": "Beats estimates"}], "macro": ["Fed holds rates"]}}
+    T.news_day_es(mk, fake)
+    hd = mk["headlines"]
+    assert hd["movers"][0] == {"s": "AAA", "h": "ES:Beats estimates", "h_en": "Beats estimates"}
+    assert hd["macro"] == ["ES:Fed holds rates"] and hd["macro_en"] == ["Fed holds rates"] and hd["lang"] == "es"
+    T.news_day_es(mk, fake)                                  # ya traducido: no traduce dos veces
+    assert hd["movers"][0]["h"] == "ES:Beats estimates"
+
+    class S:                                                  # la función de Supabase contesta o falla
+        def __init__(self, ok): self.ok, self.calls = ok, []
+        def post(self, url, json, headers, timeout):
+            self.calls.append(json)
+            if not self.ok:
+                raise RuntimeError("caída")
+            r = type("R", (), {})()
+            r.raise_for_status = lambda: None
+            r.json = lambda: {"es": ["es " + t for t in json["texts"]]}
+            return r
+    s = S(True)
+    assert T.to_es(["a", "b", "a", ""], url="u", key="k", session=s) == ["es a", "es b", "es a", ""]
+    assert s.calls == [{"action": "translate", "texts": ["a", "b"]}], "sin repetidos ni vacíos"
+    assert T.to_es(["a"], url="u", key="k", session=S(False), log=lambda m: None) == ["a"], "si falla, queda en inglés"
+    assert T.to_es(["a"], url="", key="") == ["a"], "sin Supabase (pruebas locales) no traduce"
+
+
 if __name__ == "__main__":
-    test_trade_rules(); test_earnings_parse(); test_session_cutoff(); test_swing_score_skips_gap(); test_end_to_end(); print("ok")
+    test_trade_rules(); test_earnings_parse(); test_session_cutoff(); test_swing_score_skips_gap(); test_news_spanish(); test_end_to_end(); print("ok")
