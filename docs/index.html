@@ -89,6 +89,8 @@ nav button svg{width:20px;height:20px}
 nav button[aria-selected="true"]{color:var(--amber);border-top-color:var(--amber)}
 section[hidden],nav[hidden]{display:none}
 .acts{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.legalfoot{text-align:center;font-size:12px;color:var(--muted);margin:14px 0 0}
+.legalfoot a{color:var(--muted)}
 .btn{border:1px solid var(--rule);background:var(--panel-2);border-radius:3px;padding:8px 14px;font:600 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--fg)}
 .btn.pri{background:var(--amber);border-color:var(--amber);color:#111}
 
@@ -126,6 +128,7 @@ details.add summary::-webkit-details-marker{display:none}
         <button class="btn" id="bUp" style="flex:1">Crear cuenta</button>
       </div>
       <p class="note">La primera vez toca «Crear cuenta», confirma el correo que te llega y regresa a entrar.</p>
+      <p class="note">Al entrar aceptas los <a href="legal/terminos.html">términos</a> y el <a href="legal/privacidad.html">aviso de privacidad</a>.</p>
     </div>
   </div>
 </div>
@@ -145,6 +148,7 @@ details.add summary::-webkit-details-marker{display:none}
     <button class="btn" id="bRef">Actualizar</button>
     <button class="btn" id="bOut">Salir</button>
   </div>
+  <p class="legalfoot"><a href="legal/privacidad.html">Aviso de privacidad</a> · <a href="legal/terminos.html">Términos</a></p>
 </div>
 
 <nav id="nav" hidden role="tablist">
@@ -155,11 +159,13 @@ details.add summary::-webkit-details-marker{display:none}
 </nav>
 
 <script src="vendor/supabase.js"></script>
+<script src="track.js"></script>
 <script>
 const SB_URL = "https://jswqsaogomxyjtyhoucn.supabase.co";
 const SB_KEY = "sb_publishable_xx5KN3nM6KwkNn6Af_LBDw_2BtJ8XEn";   // llave pública: los datos sólo salen con una sesión autorizada
 const CAPITAL = 10000, PER = CAPITAL / 5 / 10;
 const sb = supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+QXT.init(sb, "app");   // medición de uso propia (track.js); se apaga desde el aviso de privacidad
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pct = (x, d=2) => x==null || !isFinite(x) ? "—" : (x>=0?"+":"") + (x*100).toFixed(d) + "%";
@@ -208,6 +214,7 @@ function tab(t){
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected", b.dataset.t===t));
   ["hoy","pos","res","news"].forEach(k=>$("t-"+k).hidden = k!==t);
   try{ localStorage.setItem("qx_tab", t); }catch(e){}
+  if (!$("app").hidden) QXT.change("tab_view", {tab: t});
   scrollTo(0,0);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
@@ -434,6 +441,7 @@ async function start(){
   GUEST = !!(session && session.user && session.user.is_anonymous);
   $("guestTag").hidden = !GUEST;
   show("app");
+  if (session) QXT.track("session_start", {guest: GUEST});
   let t = "hoy"; try{ t = localStorage.getItem("qx_tab") || "hoy"; }catch(e){}
   tab(t);
   try{ const c = JSON.parse(localStorage.getItem("qx_cache")||"null"); if (c){ D = c; render(); } }catch(e){}
