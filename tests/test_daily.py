@@ -280,5 +280,13 @@ def test_news_spanish():
     assert T.to_es(["a"], url="", key="") == ["a"], "sin Supabase (pruebas locales) no traduce"
 
 
+def test_clean_rows():
+    from qx.store import clean_rows
+    rows = [{"symbol": "PEPG", "flag": "NODATA"}, {"symbol": "AMD", "flag": "OK", "ret": float("nan"), "cc": 0.01}]
+    got = clean_rows(rows)
+    assert got[0] == {"symbol": "PEPG", "flag": "NODATA", "ret": None, "cc": None}, "mismas columnas en todo el lote"
+    assert got[1]["ret"] is None and got[1]["cc"] == 0.01, "NaN se manda como null"
+
+
 if __name__ == "__main__":
-    test_trade_rules(); test_earnings_parse(); test_session_cutoff(); test_swing_score_skips_gap(); test_news_spanish(); test_end_to_end(); print("ok")
+    test_trade_rules(); test_earnings_parse(); test_session_cutoff(); test_swing_score_skips_gap(); test_news_spanish(); test_clean_rows(); test_end_to_end(); print("ok")
