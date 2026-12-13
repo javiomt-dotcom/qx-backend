@@ -528,9 +528,12 @@ async function isService(auth: string, apikey: string) {
   if (!tok) return false;
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (svc && tok === svc) return true;
-  if (!tok.startsWith("sb_secret_")) return false;
-  try {   // una llave secreta nueva: sólo vale si Supabase la acepta y deja leer la caché (que sólo ve el service role)
-    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/fa_cache?select=key&limit=1`, { headers: { apikey: tok } });
+  // la variable del servidor puede traer la llave nueva y la rutina la vieja (o al revés): se prueba la que llega
+  let jwtRole = "";
+  try { jwtRole = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role ?? ""; } catch { /* no es JWT */ }
+  if (!tok.startsWith("sb_secret_") && jwtRole !== "service_role") return false;
+  try {   // sólo vale si Supabase la acepta (firma real) y deja leer la caché (que sólo ve el service role)
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/fa_cache?select=key&limit=1`, { headers: tok.startsWith("sb_") ? { apikey: tok } : { apikey: tok, Authorization: `Bearer ${tok}` } });
     return r.ok && ((await r.json()) as unknown[]).length > 0;
   } catch { return false; }
 }
