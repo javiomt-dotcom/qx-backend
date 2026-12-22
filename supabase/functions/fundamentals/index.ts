@@ -146,13 +146,28 @@ async function fred() {
     const x = rows[rows.length - 1];
     return x ? { v: Number(x[1]) / 100, d: x[0] } : null;
   };
-  const [t3, t10, mx] = await Promise.all([last("DGS3MO"), last("DGS10"), last("DEXMXUS")]);
+  // Series mensuales desde 2015 ({"AAAA-MM": valor}): T-bill 3 meses (TB3MS, para el Sharpe con la tasa de cada mes)
+  // y pesos por dólar (EXMXUS, para la ganancia en pesos de cada compra). Si fallan, la página usa la tasa de hoy.
+  const monthly = async (id: string, scale: number) => {
+    try {
+      const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=2015-01-01`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return null;
+      const out: Record<string, number> = {};
+      for (const l of (await r.text()).trim().split(/\r?\n/).slice(1)) {
+        const [d, v] = l.split(",");
+        if (d && v && v !== "." && isFinite(Number(v))) out[d.slice(0, 7)] = Number(v) * scale;
+      }
+      return Object.keys(out).length ? out : null;
+    } catch { return null; }
+  };
+  const [t3, t10, mx, tb3, mxn] = await Promise.all([last("DGS3MO"), last("DGS10"), last("DEXMXUS"), monthly("TB3MS", 0.01), monthly("EXMXUS", 1)]);
   // DEXMXUS viene en pesos por dólar; last() lo divide entre 100 como a las tasas, así que se regresa
-  return t3 ? { t3m: t3.v, t10y: t10?.v ?? null, date: t3.d, usdmxn: mx ? mx.v * 100 : null, usdmxnDate: mx?.d ?? null, src: "FRED (Tesoro EE. UU.)" } : null;
+  return t3 ? { t3m: t3.v, t10y: t10?.v ?? null, date: t3.d, usdmxn: mx ? mx.v * 100 : null, usdmxnDate: mx?.d ?? null, src: "FRED (Tesoro EE. UU.)",
+                monthly: { tb3, mxn } } : null;
 }
 async function riskFree() {
   try {
-    return await cached(`rf2:${nyToday()}`, DAY, async () => {
+    return await cached(`rf3:${nyToday()}`, DAY, async () => {
       try { const t = await fred(); if (t) return t; } catch { /* sigue Alpha Vantage */ }
       if (!AV) return null;
       const get = async (m: string) => {

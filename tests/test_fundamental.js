@@ -390,4 +390,40 @@ t("Altman: Z'' para no manufactureras, Z original para manufactureras", () => {
   near(mf.z, 1.2 * 0.1 + 1.4 * 0.2 + 3.3 * 0.1 + 0.6 * 5 + 1.0 * 0.8, 1e-9, "Z");
 });
 
+t("TIR, tasa de cada mes, efectivo con interés y Sharpe con la tasa de su época", () => {
+  // TIR: meter 100 y sacar 110 un año después = 10%
+  near(Q.xirr([{ d: "2025-01-01", v: -100 }, { d: "2026-01-01", v: 110 }]), 0.10, 2e-3, "TIR de un año");
+  // dos compras: 100 hace 2 años y 100 hace 1 año, hoy valen 231 -> 10% al año (121 + 110)
+  near(Q.xirr([{ d: "2024-01-01", v: -100 }, { d: "2025-01-01", v: -100 }, { d: "2026-01-01", v: 231 }]), 0.10, 2e-3, "TIR con dos compras");
+  assert.strictEqual(Q.xirr([{ d: "2025-01-01", v: -100 }]), null);
+  const rs = Q.rfSeries(["2016-03-04", "2016-04-01", "2023-05-02"], { "2016-03": 0.003, "2016-04": 0.002, "2023-05": 0.05 }, 0.04);
+  assert.deepStrictEqual(rs, [0.003, 0.002, 0.05]);
+  // el efectivo gana la tasa: 100% efectivo al 5% anual rinde ~5% en un año
+  const days = bdays.slice(0, 253), S = { SPY: fakeSeries(days, (i) => 1 + 0.0004 * i), AAA: fakeSeries(days, (i) => 1 + 0.0004 * i) };
+  const ps = Q.portfolioSeries(S, { AAA: 0.5, __cash: 0.5 }, { rf: 0.05 });
+  const st = Q.riskStats(ps.r, ps.m, 0.05, ps.rf);
+  const sinInteres = Q.riskStats(Q.portfolioSeries(S, { AAA: 0.5, __cash: 0.5 }).r, ps.m, 0.05);
+  assert(st.ann > sinInteres.ann, "el efectivo con interés rinde más que el efectivo en cero");
+  // Sharpe: la misma serie con tasa 0% en su época da un Sharpe mayor que con la tasa de hoy (5%)
+  const r = ps.m.map((x, i) => x + 0.002 * Math.sin(i));
+  const hoy = Q.riskStats(r, ps.m, 0.05), epoca = Q.riskStats(r, ps.m, 0.05, r.map(() => 0));
+  assert(epoca.sharpe > hoy.sharpe, "Sharpe con la tasa de su época");
+});
+
+t("recompras netas y Monte Carlo con meses reales, retención de dividendos e ISR de SIC", () => {
+  const f = Q.fundamentals({ series: { rev: { 2024: 100, 2025: 110 }, ni: { 2024: 10, 2025: 12 }, sh: { 2024: 1000, 2025: 980 }, buyback: { 2025: 50 } } }, 10, {}, "Software");
+  near(f.netBuyback, 1000 / 980 - 1, 1e-12, "recompra neta = baja real de acciones");
+  let x = 100; const walk = bdays.map((_, i) => (x *= 1 + 0.012 * Math.sin(i * 0.9) + 0.0003));
+  const S = { VTI: { t: bdays, c: walk }, BND: fakeSeries(bdays, (i) => 1 + 0.00005 * i) };
+  const o = { years: 10, initial: 10000, monthly: 0, paths: 400, rf: 0.04 };
+  const boot = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, o), norm = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, method: "normal" });
+  assert.strictEqual(boot.method, "bootstrap"); assert.strictEqual(norm.method, "normal");
+  assert(boot.p10 < boot.p50 && boot.p50 < boot.p90);
+  const w30 = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, withholding: 0.30 }), w10 = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, withholding: 0.10 });
+  near(w30.expRet - w10.expRet, -0.6 * 0.013 * 0.20, 1e-12, "sin W-8BEN retienen 20 puntos más del dividendo");
+  // SIC: el ISR es sobre la ganancia real, así que deja más que 10% sobre la ganancia nominal
+  const sic = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, isrMode: "sic", isr: 0.10 }), ext = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, isrMode: "ext", isr: 0.10 });
+  assert(sic.real.p50 > ext.real.p50, "ISR sobre ganancia actualizada por inflación");
+});
+
 console.log(`\n${n} pruebas OK`);

@@ -69,25 +69,30 @@
   }
 
   // Estadísticas de riesgo de una serie de rendimientos diarios r contra el mercado m (mismas fechas). rf anual.
-  function riskStats(r, m, rf) {
+  // rfArr (opcional): tasa anual de cada día, misma longitud que r. Sin ella se usa rf para todo el periodo, lo que
+  // castiga los Sharpe de años con tasa cero (2016–2021) si rf es la tasa de hoy.
+  function riskStats(r, m, rf, rfArr) {
     rf = num(rf) ?? 0.04;
     const n = r.length;
     if (n < 40) return null;
-    const rfd = Math.pow(1 + rf, 1 / 252) - 1;
+    const useArr = Array.isArray(rfArr) && rfArr.length === n;
+    const rfdOf = (i) => Math.pow(1 + (useArr ? rfArr[i] : rf), 1 / 252) - 1;
+    const rfd = rfdOf(n - 1);
     const eq = [1]; for (const x of r) eq.push(eq[eq.length - 1] * (1 + x));
     const yrs = n / 252, total = eq[eq.length - 1] - 1;
     const ann = Math.pow(1 + total, 1 / yrs) - 1;
     const sd = std(r), vol = sd * Math.sqrt(252);
-    const ex = r.map((x) => x - rfd);
+    const ex = r.map((x, i) => x - rfdOf(i));
     const sharpe = vol ? (mean(ex) * 252) / vol : null;
     const down = Math.sqrt(mean(ex.map((x) => Math.min(0, x) ** 2))) * Math.sqrt(252);
     const sortino = down ? (mean(ex) * 252) / down : null;
     const mdd = maxDrawdown(eq);
     const sorted = [...r].sort((a, b) => a - b), var95 = sorted[Math.floor(0.05 * n)];
-    const out = { n, years: yrs, total, ann, vol, sharpe, sortino, maxDD: mdd, calmar: mdd < 0 ? ann / -mdd : null, var95 };
+    const rfAvg = useArr ? mean(rfArr) : rf;
+    const out = { n, years: yrs, total, ann, vol, rfAvg, sharpe, sortino, maxDD: mdd, calmar: mdd < 0 ? ann / -mdd : null, var95 };
     if (m && m.length === n) {
       const vm = cov(m, m), beta = vm ? cov(r, m) / vm : null;
-      const exm = m.map((x) => x - rfd);
+      const exm = m.map((x, i) => x - rfdOf(i));
       const alpha = beta != null ? (mean(ex) - beta * mean(exm)) * 252 : null;
       const c = corr(r, m);
       const diff = r.map((x, i) => x - m[i]), te = std(diff) * Math.sqrt(252);
@@ -101,8 +106,30 @@
     return out;
   }
 
+  // Tasa libre de riesgo anual para cada fecha, con la serie mensual {"AAAA-MM": tasa} (T-bill 3 meses de FRED).
+  function rfSeries(t, rfm, fallback) {
+    const keys = rfm ? Object.keys(rfm).filter((k) => num(rfm[k]) != null).sort() : [];
+    if (!keys.length) return null;
+    let j = -1;
+    return t.map((d) => { const mk = String(d).slice(0, 7); while (j + 1 < keys.length && keys[j + 1] <= mk) j++; return j >= 0 ? rfm[keys[j]] : (num(fallback) ?? rfm[keys[0]]); });
+  }
+  // Tasa interna de retorno anual (TIR / XIRR) de flujos [{d: "AAAA-MM-DD", v}] (negativo = lo que metiste).
+  function xirr(flows) {
+    const fl = (flows || []).filter((x) => x && num(x.v) != null && x.d).sort((a, b) => (a.d < b.d ? -1 : 1));
+    if (fl.length < 2 || !fl.some((x) => x.v < 0) || !fl.some((x) => x.v > 0)) return null;
+    const t0 = Date.parse(fl[0].d), yrs = fl.map((x) => (Date.parse(x.d) - t0) / (365.25 * 864e5));
+    if (yrs[yrs.length - 1] < 1 / 365) return null;
+    const npv = (r) => fl.reduce((s, x, i) => s + x.v / Math.pow(1 + r, yrs[i]), 0);
+    let lo = -0.9999, hi = 10, flo = npv(lo), fhi = npv(hi);
+    if (!(flo * fhi < 0)) return null;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2, fm = npv(mid); if ((fm > 0) === (flo > 0)) { lo = mid; flo = fm; } else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  // Retención de EE. UU. a dividendos de un residente en México: 10% con el formato W-8BEN (tratado), 30% sin él.
+  const WITHHOLD = { w8: 0.10, none: 0.30 };
+
   // Riesgo de una acción contra SPY: beta 5 años mensual (la convención usual), beta 1 año diaria, volatilidad y rendimientos
-  function stockRisk(px, spy, rf) {
+  function stockRisk(px, spy, rf, rfm) {
     if (!px || !spy || !px.t || px.t.length < 60) return null;
     const al = align(px, spy);
     const out = {};
@@ -118,8 +145,9 @@
       if (span >= y * 0.97) { out["r" + y] = a.c[a.c.length - 1] / a.c[0] - 1; out["spy" + y] = b.c[b.c.length - 1] / b.c[0] - 1; }
     }
     const a3 = sliceYears({ t: al.t, c: al.a }, 3), b3 = sliceYears({ t: al.t, c: al.b }, 3);
-    out.s3 = riskStats(returns(a3.c), returns(b3.c), rf);
-    out.spyS3 = riskStats(returns(b3.c), returns(b3.c), rf);
+    const rf3 = rfSeries(a3.t.slice(1), rfm, rf);
+    out.s3 = riskStats(returns(a3.c), returns(b3.c), rf, rf3);
+    out.spyS3 = riskStats(returns(b3.c), returns(b3.c), rf, rf3);
     out.maxDD5 = maxDrawdown(al.a);
     const c = px.c, last = c[c.length - 1];
     if (c.length >= 200) out.vsMA200 = last / mean(c.slice(-200)) - 1;
@@ -191,7 +219,11 @@
     out.divYield = pct(metric.dividendYieldIndicatedAnnual) ?? (mcap && g("div") ? g("div") / mcap : null);
     out.payout = pct(metric.payoutRatioTTM) ?? (ni > 0 && g("div") ? g("div") / ni : null);
     out.buybackYield = mcap && g("buyback") ? g("buyback") / mcap : null;
-    out.shYield = (out.divYield || 0) + (out.buybackYield || 0);
+    // Recompras NETAS: cuánto bajaron las acciones diluidas en el año (las recompras que sólo tapan la emisión
+    // por pagos en acciones no le devuelven nada al accionista). Positivo = hay menos acciones.
+    const shPrev = val(sh, String(Number(fy) - 1)), shFy = val(sh, fy);
+    out.netBuyback = shPrev > 0 && shFy > 0 ? shPrev / shFy - 1 : null;
+    out.shYield = (out.divYield || 0) + (out.netBuyback != null ? out.netBuyback : out.buybackYield || 0);
     // deuda y liquidez
     out.de = eq > 0 ? debt / eq : null;
     out.ndEbitda = ebitda > 0 ? out.netDebt / ebitda : null;
@@ -561,11 +593,14 @@
 
   // Rendimientos diarios del portafolio con los pesos de hoy (como si lo hubieras tenido todo el periodo).
   // Si una acción todavía no cotizaba un día, ese día se reparte entre las que sí.
-  function portfolioSeries(series, weights) {
+  // El efectivo (CETES / T-bills) gana la tasa libre de riesgo de cada mes (opts.rfm) o la de hoy (opts.rf).
+  function portfolioSeries(series, weights, opts) {
+    opts = opts || {};
     const spy = series.SPY; if (!spy || spy.t.length < 60) return null;
+    const rfAll = rfSeries(spy.t, opts.rfm, opts.rf), rf0 = num(opts.rf) ?? 0.04;
     const syms = Object.keys(weights).filter((s) => weights[s] > 0 && series[s] && series[s].t.length > 1);
     const maps = Object.fromEntries(syms.map((s) => [s, new Map(series[s].t.map((d, i) => [d, series[s].c[i]]))]));
-    const t = [], r = [], m = [];
+    const t = [], r = [], m = [], rfa = [];
     const cashW = weights.__cash || 0;
     for (let i = 1; i < spy.t.length; i++) {
       const d0 = spy.t[i - 1], d1 = spy.t[i];
@@ -575,10 +610,10 @@
         if (a > 0 && b > 0) { wsum += weights[s]; acc += weights[s] * (b / a - 1); }
       }
       if (wsum <= 0) continue;
-      const inv = 1 - cashW;
-      t.push(d1); r.push((acc / wsum) * inv); m.push(spy.c[i] / spy.c[i - 1] - 1);
+      const inv = 1 - cashW, rfy = rfAll ? rfAll[i] : rf0;
+      t.push(d1); r.push((acc / wsum) * inv + cashW * (Math.pow(1 + rfy, 1 / 252) - 1)); m.push(spy.c[i] / spy.c[i - 1] - 1); rfa.push(rfy);
     }
-    return { t, r, m, syms };
+    return { t, r, m, syms, rf: rfa, rfMonthly: !!rfAll };
   }
 
   // Aporte de cada posición al riesgo total: w_i * (Σw)_i / σ²
@@ -751,7 +786,7 @@
   }
 
   const QX = { multiplesHistory, multipleStat, fiscalEnd, num, years, lastY, lastV, mean, median, std, cov, corr, cagr, clip, normSplits, returns, maxDrawdown, align, monthEnds, sliceYears,
-    riskStats, stockRisk, fundamentals, piotroski, altman, buffett, profitability, dcfDefaults, dcfConservative, dcfValue, dcfScenarios, dcfGrid, impliedGrowth, dcfEbit, reading, Q_TXT, P_TXT, discountRate, capm, isFinancial,
+    riskStats, rfSeries, xirr, WITHHOLD, stockRisk, fundamentals, piotroski, altman, buffett, profitability, dcfDefaults, dcfConservative, dcfValue, dcfScenarios, dcfGrid, impliedGrowth, dcfEbit, reading, Q_TXT, P_TXT, discountRate, capm, isFinancial,
     etfClass, ETF_LABEL, broadSector, assetBucket, PROFILES, portfolioSeries, riskContrib, recommendations, fmtBig };
   if (typeof module !== "undefined" && module.exports) module.exports = QX; else root.QX = QX;
 })(typeof self !== "undefined" ? self : this);

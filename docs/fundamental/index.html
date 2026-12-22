@@ -748,7 +748,7 @@ function build(d){
   const isEtf = !!prof.empty || !!QX.etfClass(d.symbol);
   const f = !isEtf && d.sec && !d.sec.none ? QX.fundamentals(d.sec, price, d.metric || {}, prof.finnhubIndustry) : null;
   const rf = d.rf?.t3m ?? 0.04, rf10 = d.rf?.t10y ?? 0.045;
-  const risk = QX.stockRisk(d.prices, d.spy, rf);
+  const risk = QX.stockRisk(d.prices, d.spy, rf, d.rf?.monthly?.tb3);
   const dcfP = f && !f.financial ? QX.dcfDefaults(d.sec, f, {rf10, beta: risk?.beta5m ?? d.metric?.beta}) : null;
   const cons = f && !f.financial ? QX.dcfValue(QX.dcfConservative(d.sec, f)) : null;   // método del backtest Buffett
   const alt = f && !f.financial ? QX.altman(d.sec, f.mcap, prof.finnhubIndustry) : null;
@@ -1009,9 +1009,10 @@ function renderCompany(){
     h += panel("Lo que el negocio te regresa", "rendimientos", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
       ${vrow("Rendimiento de flujo libre", `<span class="${cls(f.fcfYield)}">${pct(f.fcfYield,1)}</span>`, "Flujo libre del año entre el valor en bolsa. Como una «tasa» que genera el negocio. S&P ≈ 3–4%.")}
       ${vrow("Rendimiento de utilidades (EBIT/EV)", pct(f.earnYield,1), "La métrica de Greenblatt: más alto = más barato.")}
-      ${vrow("Dividendo", pct(f.divYield,2), ok(f.payout) ? `Reparte ${pct(f.payout,0)} de su utilidad.` : "")}
-      ${vrow("Recompras", pct(f.buybackYield,2), "Dinero usado en recomprar acciones entre el valor en bolsa.")}
-      ${vrow("Total al accionista", pct(f.shYield,2), "Dividendo + recompras.")}
+      ${vrow("Dividendo", pct(f.divYield,2), (ok(f.payout) ? `Reparte ${pct(f.payout,0)} de su utilidad. ` : "") + (f.divYield > 0 ? `Para ti, ya con la retención de EE. UU. (${pct(taxWh(),0)}${TAX.w8 ? ", con W-8BEN" : ", sin W-8BEN"}): ${pct(f.divYield * (1 - taxWh()),2)}.` : ""))}
+      ${vrow("Recompras (brutas)", pct(f.buybackYield,2), "Dinero usado en recomprar acciones entre el valor en bolsa. Parte puede sólo tapar las acciones que reparte a empleados.")}
+      ${vrow("Recompras netas", pct(f.netBuyback,2), "Cuánto bajaron de verdad las acciones en circulación en el año (negativo = hay más acciones).")}
+      ${vrow("Total al accionista", pct(f.shYield,2), "Dividendo + recompras netas.")}
       </table></div><p class="note">${REF}: cifras redondas para dar contexto, no un objetivo.</p>`);
   }
   h += `</div>`;
@@ -1318,18 +1319,29 @@ function renderPortfolio(){
   const cash = +SET.cash || 0, total = hs.reduce((s,h) => s + h.value, 0), port = total + cash;
   if (!hs.length){ $("portOut").innerHTML = `<div class="err">No encontré precios para tus posiciones.</div>`; return; }
   const weights = Object.fromEntries(hs.map(h => [h.symbol, h.value / port])); weights.__cash = cash / port;
-  const ps = QX.portfolioSeries(PH.series, weights);
-  const rf = PH.rf?.t3m ?? 0.04;
-  const st = ps ? QX.riskStats(ps.r, ps.m, rf) : null, sp = ps ? QX.riskStats(ps.m, ps.m, rf) : null;
+  const rf = PH.rf?.t3m ?? 0.04, rfm = PH.rf?.monthly?.tb3 || null;
+  const ps = QX.portfolioSeries(PH.series, weights, {rf, rfm});   // el efectivo gana la tasa de cada mes
+  const st = ps ? QX.riskStats(ps.r, ps.m, rf, ps.rf) : null, sp = ps ? QX.riskStats(ps.m, ps.m, rf, ps.rf) : null;
   const risk = ps && ps.syms.length ? QX.riskContrib(PH.series, weights, ps.syms) : null;
   const costBasis = hs.filter(h => h.cost).reduce((s,h) => s + h.cost*h.shares, 0), mktCost = hs.filter(h => h.cost).reduce((s,h) => s + h.value, 0);
   const pl = costBasis ? mktCost - costBasis : null, day = hs.reduce((s,h) => s + (h.chg!=null ? h.value - h.value/(1+h.chg) : 0), 0);
+  // Tu rendimiento real: TIR con la fecha de cada compra, y la ganancia en pesos con el tipo de cambio de cada mes
+  const today = new Date().toISOString().slice(0, 10), priceOf = Object.fromEntries(hs.map(h => [h.symbol, h.value / h.shares]));
+  const dated = POS.filter(p => p.cost && p.bought_on && priceOf[p.symbol]);
+  const irr = dated.length ? QX.xirr([...dated.map(p => ({d: p.bought_on, v: -p.cost * p.shares})), {d: today, v: dated.reduce((s, p) => s + priceOf[p.symbol] * p.shares, 0)}]) : null;
+  const fxm = PH.rf?.monthly?.mxn || null, fxNow = PH.rf?.usdmxn;
+  const fxAt = (d) => { if (!fxm) return null; const ks = Object.keys(fxm).filter(k => k <= d.slice(0, 7)).sort(); return ks.length ? fxm[ks[ks.length - 1]] : null; };
+  const mxDated = fxNow ? dated.filter(p => fxAt(p.bought_on)) : [];
+  const mxCost = mxDated.reduce((s, p) => s + p.cost * p.shares * fxAt(p.bought_on), 0), mxVal = mxDated.reduce((s, p) => s + priceOf[p.symbol] * p.shares * fxNow, 0);
+  const plMx = mxCost ? mxVal / mxCost - 1 : null;
   $("portAt").textContent = "Precios " + new Date(PH.at).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"});
   const kpi = (k, v, s, c="") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s||""}</div></div>`;
   let h = `<div class="kpis">
     ${kpi("Valor total", money(port,0), cash ? `incluye ${money(cash,0)} efectivo` : "")}
     ${kpi("Ganancia", pl!=null ? money(pl,0) : "—", pl!=null ? pct(pl/costBasis,1,true) + " sobre lo invertido" : "sin precios de compra", cls(pl))}
     ${kpi("Hoy", money(day,0), pct(day/(port-day),2,true), cls(day))}
+    ${kpi("Tu rendimiento anual (TIR)", irr != null ? pct(irr,1,true) : "—", irr != null ? `toma en cuenta cuándo compraste${dated.length < POS.length ? ` · ${dated.length} de ${POS.length} compras con fecha` : ""}` : "agrega precio y fecha de compra", cls(irr))}
+    ${kpi("Ganancia en pesos", plMx != null ? pct(plMx,1,true) : "—", plMx != null ? `con el dólar de cada compra y el de hoy (${fx(fxNow,2)})` : "hace falta fecha de compra", cls(plMx))}
     ${kpi("Beta", fx(st?.beta), "vs S&P 500 · 3 años")}
     ${kpi("Sharpe", fx(st?.sharpe), "SPY " + fx(sp?.sharpe))}
     ${kpi("Sortino", fx(st?.sortino), "SPY " + fx(sp?.sortino))}
@@ -1375,7 +1387,7 @@ function renderPortfolio(){
     ${row("Correlación con SPY", fx(st.corr), "1.00", "")}
     ${row("Error de seguimiento", pct(st.te,1), "", "Qué tan distinto se mueve del índice.")}
     ${row("Captura en subidas / bajadas", `${pct(st.upCapture,0)} / ${pct(st.downCapture,0)}`, "100% / 100%", "Ideal: más de 100% en subidas y menos en bajadas.")}
-    </table></div><p class="note">Tasa libre de riesgo ${pct(rf,2)} (${esc(PH.rf?.src||"supuesto")}). Rendimientos con dividendos.</p>` : `<p class="empty">Hace falta más historia de precios.</p>`);
+    </table></div><p class="note">${ps && ps.rfMonthly ? `Tasa libre de riesgo de cada mes (T-bill 3 meses, promedio del periodo ${pct(st.rfAvg,2)})` : `Tasa libre de riesgo ${pct(rf,2)} para todo el periodo`} (${esc(PH.rf?.src||"supuesto")}). El efectivo / CETES gana esa tasa. Rendimientos con dividendos, en dólares.</p>` : `<p class="empty">Hace falta más historia de precios.</p>`);
 
   const by = (keyf) => { const m = {}; for (const x of hs) m[keyf(x)] = (m[keyf(x)]||0) + x.value; if (cash) m["Efectivo / CETES"] = (m["Efectivo / CETES"]||0) + cash; return Object.entries(m).sort((a,b) => b[1]-a[1]); };
   const bars = (list, contrib) => `<div class="bars">${list.map(([k,v]) => `<div class="row"><span>${esc(k)}</span><div class="bar"><i style="width:${(v/port*100).toFixed(1)}%"></i>${contrib && contrib[k]!=null ? `<i class="b2" style="width:${Math.max(0,contrib[k]*100).toFixed(1)}%;top:5px;height:3px"></i>` : ""}</div><span>${pct(v/port,1)}</span></div>`).join("")}</div>`;
@@ -1398,6 +1410,12 @@ function renderPortfolio(){
 // ---------------- mi perfil ----------------
 let ANS = {}, EV = null, QEV = null, PFS = null, PSEL = 0, EDIT = false, NEWQ = 0, RISKY = null;
 let SIMD = null, SIMKEY = "", SIMERR = "", SIMIN = null, simBusy = false;
+// Cómo invierte (para impuestos): se guarda sólo en este dispositivo. mode "sic" = casa de bolsa mexicana (SIC, ISR 10%
+// sobre la ganancia actualizada por inflación); "ext" = broker extranjero (se acumula a tu tasa). w8 = firmó el W-8BEN.
+let TAX = (() => { try { return {mode: "sic", rate: 0.30, w8: true, ...JSON.parse(localStorage.getItem("qx_tax") || "{}")}; } catch { return {mode: "sic", rate: 0.30, w8: true}; } })();
+const saveTax = () => { try { localStorage.setItem("qx_tax", JSON.stringify(TAX)); } catch {} };
+const taxIsr = () => TAX.mode === "ext" ? TAX.rate : 0.10;
+const taxWh = () => TAX.w8 ? QX.WITHHOLD.w8 : QX.WITHHOLD.none;
 const PLABEL = (p) => QX.PROFILES[p]?.label || p;
 const HZ_YEARS = [1, 3, 5, 10, 20];
 const LEVELS = ["Principiante", "Básico", "Intermedio", "Avanzado"];
@@ -1659,6 +1677,9 @@ function renderResult(){
         <div><span class="lbl">Inversión inicial (USD)</span><input class="in" id="sAmt" inputmode="decimal" value="${SIMIN.amount}"></div>
         <div><span class="lbl">Aporte cada mes (USD)</span><input class="in" id="sMon" inputmode="decimal" value="${SIMIN.monthly}"></div>
         <div><span class="lbl">Años hacia adelante</span><select class="in" id="sYrs">${[1,3,5,10,15,20,25,30].map(y => `<option value="${y}"${y === SIMIN.years ? " selected" : ""}>${y}</option>`).join("")}</select></div>
+        <div><span class="lbl">Cómo inviertes</span><select class="in" id="sTax"><option value="sic"${TAX.mode === "sic" ? " selected" : ""}>Casa de bolsa mexicana (SIC)</option><option value="ext"${TAX.mode === "ext" ? " selected" : ""}>Broker extranjero (IBKR, Schwab…)</option></select></div>
+        <div${TAX.mode === "ext" ? "" : ' style="display:none"'} id="sRateW"><span class="lbl">Tu tasa de ISR</span><select class="in" id="sRate">${[0.1,0.2,0.3,0.35].map(r => `<option value="${r}"${r === TAX.rate ? " selected" : ""}>${Math.round(r*100)}%</option>`).join("")}</select></div>
+        <div><span class="lbl">¿Firmaste el W-8BEN?</span><select class="in" id="sW8"><option value="1"${TAX.w8 ? " selected" : ""}>Sí (retienen 10% de dividendos)</option><option value="0"${TAX.w8 ? "" : " selected"}>No o no sé (retienen 30%)</option></select></div>
         <div class="go"><button class="btn pri" id="sGo">Simular</button></div></div>
       <div id="simOut"><p class="mut"><span class="spin"></span>Bajando 10 años de precios de los ETFs…</p></div></div></div>`;
   h += `<p class="note">Estos portafolios son modelos educativos hechos con reglas fijas a partir de tus respuestas; no son asesoría de inversiones ni una recomendación personalizada de un asesor registrado ante la CNBV, y no garantizan ningún resultado. Antes de invertir revisa costos, impuestos en México por invertir en el extranjero y tu situación completa.</p>`;
@@ -1674,6 +1695,7 @@ function renderResult(){
     $("simOut")?.scrollIntoView({behavior: "smooth", block: "start"});
   };
   $("sGo").onclick = () => { readSimInputs(); renderResult(); };
+  $("sTax").onchange = () => { $("sRateW").style.display = $("sTax").value === "ext" ? "" : "none"; };
   const syms = [...new Set(["SPY", "BIL", ...Object.keys(REF), ...PFS.flatMap(p => Object.keys(p.w))])].sort();
   if (SIMD && SIMKEY === syms.join(",")) renderSim(); else loadSim(syms);
 }
@@ -1681,6 +1703,7 @@ function readSimInputs(){
   if (!$("sAmt")) return;
   const a = parseFloat($("sAmt").value.replace(/[^0-9.]/g, "")), m = parseFloat($("sMon").value.replace(/[^0-9.]/g, ""));
   SIMIN = {amount: a > 0 ? a : 10000, monthly: m >= 0 ? m : 0, years: +$("sYrs").value || 10};
+  if ($("sTax")){ TAX = {mode: $("sTax").value, rate: +$("sRate").value || 0.30, w8: $("sW8").value === "1"}; saveTax(); }
 }
 async function loadSim(syms){
   if (simBusy) return; simBusy = true;
@@ -1752,7 +1775,8 @@ function renderSim(){
       <p class="note">Ojo: 2016–2026 fue una década excepcional para la bolsa de EE. UU. (el S&P 500 rindió más de 12% al año, contra ~10% de su promedio histórico) y por eso casi cualquier portafolio con más bonos se ve «peor» aquí. El S&P 500 solo tuvo caídas de ${pct(spy?.maxDD,0)}; la pregunta importante es si tú las habrías aguantado sin vender. Si un ETF todavía no existía, su peso se repartió entre los demás. Los precios ya traen descontada la comisión de cada ETF, pero no la de tu broker, impuestos ni inflación.</p>`;
   } else h += `<p class="empty">No hay suficiente historia de precios para estos ETFs.</p>`;
 
-  const mc = QXP.monteCarlo(SIMD.series, p.w, {years: SIMIN.years, initial: o.initial, monthly: o.monthly, rf, paths: 2000, seed: 7});
+  const mc = QXP.monteCarlo(SIMD.series, p.w, {years: SIMIN.years, initial: o.initial, monthly: o.monthly, rf, paths: 2000, seed: 7,
+    isrMode: TAX.mode, isr: taxIsr(), withholding: taxWh()});
   const usdmxn = SIMD.rf?.usdmxn;
   const mxn = (x) => usdmxn && ok(x) ? `≈ ${money(x * usdmxn, 0)} pesos de hoy` : "en dólares de hoy";
   const yl = mc.bands.map(b => b.y === 0 ? "hoy" : `año ${b.y}`);
@@ -1764,7 +1788,7 @@ function renderSim(){
       ${kpi("Terminar abajo de lo aportado", pct(mc.probBelow,0), "aportarías " + money(mc.contributed,0), mc.probBelow > 0.2 ? "down" : "")}
       ${kpi("Caída de 30% o más", pct(mc.probDD30,0), "en algún momento del camino", mc.probDD30 > 0.3 ? "down" : "")}
     </div>
-    <div class="lbl" style="margin-top:10px">Lo que te quedaría de verdad (después de comisiones, ISR al vender e inflación, en dinero de hoy)</div>
+    <div class="lbl" style="margin-top:10px">Lo que te quedaría de verdad (después de comisiones, retención de dividendos, ISR al vender e inflación, en dinero de hoy)</div>
     <div class="kpis">
       ${kpi("Escenario malo", money(mc.real.p10,0), mxn(mc.real.p10), cls(mc.real.p10 - mc.real.contributedReal))}
       ${kpi("Escenario típico", money(mc.real.p50,0), mxn(mc.real.p50), cls(mc.real.p50 - mc.real.contributedReal))}
@@ -1773,8 +1797,8 @@ function renderSim(){
     </div>
     ${svgChart(yl, [{v: mc.bands.map(b => o.initial + o.monthly * 12 * b.y), color:"#8e98a2", w:1.2, dash:"4 4"}, {v: mc.bands.map(b => b.p50), color:"#e08a57", w:2}, {v: mc.bands.map(b => b.p10), color:"#f2676b", w:1.1}, {v: mc.bands.map(b => b.p90), color:"#4fc79f", w:1.1}], {lo: mc.bands.map(b => b.p10), hi: mc.bands.map(b => b.p90), color:"#e08a57"}, kmoney)}
     <div class="legend" style="flex-wrap:wrap"><span><i style="background:#4fc79f"></i>Bueno (90)</span><span><i style="background:#e08a57"></i>Típico (50)</span><span><i style="background:#f2676b"></i>Malo (10)</span><span><i style="background:#8e98a2"></i>Lo aportado</span></div>
-    <p class="note">Cómo se calcula: cada ETF se mueve con su volatilidad y su correlación reales desde 2016, pero con rendimientos esperados más bajos que los de la última década, a propósito: acciones de EE. UU. 6.5% al año, internacionales 7%, emergentes 7.5%, bonos 4.3%, oro 4% y efectivo a la tasa de hoy (${pct(rf,1)}). A eso se le resta la comisión anual de cada ETF (${pct(mc.fee,2)} en promedio para este portafolio), así que supone ${pct(mc.expRet,1)} al año antes de inflación. Son escenarios para entender el rango posible, no un pronóstico: la realidad puede salir fuera de la banda.</p>
-    <p class="note"><b>«Lo que te quedaría de verdad»</b> resta un ISR aproximado de ${pct(mc.real.isr,0)} sobre la ganancia al vender y una inflación de ${pct(mc.real.inflation,1)} al año en dólares. El ISR de un residente en México que invierte con un broker del extranjero depende de su caso (puede ser 10% o la tasa de tu declaración anual, y los dividendos pagan aparte): confírmalo con un contador. ${usdmxn ? `Los pesos usan el tipo de cambio de hoy (${fx(usdmxn,2)} por dólar, Reserva Federal vía FRED, dato al ${esc(SIMD.rf.usdmxnDate || "")}). A largo plazo el peso suele perder contra el dólar más o menos lo que México tiene de inflación extra, así que en pesos de hoy el resultado se parece; en plazos cortos el tipo de cambio puede mover el resultado 20% o más para cualquier lado.` : "No tengo el tipo de cambio de hoy, así que no muestro pesos."} No incluye la comisión de tu broker ni el costo de comprar y vender.</p>`;
+    <p class="note">Cómo se calcula: ${mc.method === "bootstrap" ? `cada escenario toma meses reales de la historia (${mc.months} meses desde 2016, todos los ETFs del mismo mes juntos), así incluye las caídas fuertes como marzo de 2020 tal como pasaron,` : "cada ETF se mueve con su volatilidad y su correlación reales desde 2016,"} pero con rendimientos esperados más bajos que los de la última década, a propósito: acciones de EE. UU. 6.5% al año, internacionales 7%, emergentes 7.5%, bonos 4.3%, oro 4% y efectivo a la tasa de hoy (${pct(rf,1)}). A eso se le resta la comisión anual de cada ETF y lo que retienen de dividendos (${pct(mc.fee,2)} en total para este portafolio), así que supone ${pct(mc.expRet,1)} al año antes de inflación. Son escenarios para entender el rango posible, no un pronóstico: la realidad puede salir fuera de la banda.</p>
+    <p class="note"><b>«Lo que te quedaría de verdad»</b> resta ${mc.isrMode === "sic" ? `ISR de 10% sobre la ganancia ya actualizada por inflación (así lo calcula una casa de bolsa mexicana en el SIC)` : `ISR de ${pct(mc.real.isr,0)} sobre la ganancia nominal (con broker extranjero la ganancia se acumula a tu tasa en la declaración anual)`}, la retención de EE. UU. de ${pct(mc.withholding,0)} a los dividendos de acciones${mc.withholding > 0.1 ? " (sin W-8BEN; con él baja a 10%)" : " (con W-8BEN)"} y una inflación de ${pct(mc.real.inflation,1)} al año en dólares. Son aproximaciones: tu caso fiscal (dividendos en tu declaración, crédito por la retención, pérdidas) confírmalo con un contador. ${usdmxn ? `Los pesos usan el tipo de cambio de hoy (${fx(usdmxn,2)} por dólar, Reserva Federal vía FRED, dato al ${esc(SIMD.rf.usdmxnDate || "")}). A largo plazo el peso suele perder contra el dólar más o menos lo que México tiene de inflación extra, así que en pesos de hoy el resultado se parece; en plazos cortos el tipo de cambio puede mover el resultado 20% o más para cualquier lado.` : "No tengo el tipo de cambio de hoy, así que no muestro pesos."} No incluye la comisión de tu broker ni el costo de comprar y vender.</p>`;
   if (SIMD.errors?.length) h += `<p class="note">Avisos de datos: ${esc(SIMD.errors.join("; "))}</p>`;
   if (SIMD.stale?.length) h += `<p class="note"><b class="amb">⚠ Ojo:</b> no pude actualizar ${esc(SIMD.stale.map(x => x.what + " (uso lo guardado el " + String(x.at).slice(0,10) + ")").join("; "))}.</p>`;
   el.innerHTML = h;
