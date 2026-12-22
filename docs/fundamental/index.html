@@ -1673,7 +1673,7 @@ function renderResult(){
       <button class="btn sm ${i === PSEL ? "pri" : ""}" data-pick="${i}" style="margin-top:8px">${i === PSEL ? "Es el que simulo" : "Simular este"}</button></div></div>`).join("") + `</div>`;
 
   h += `<div class="p"><div class="ph"><h2>Simulación: ${esc(PFS[PSEL].name)}</h2><small>en dólares, dividendos reinvertidos, rebalanceo mensual</small></div><div class="pb">
-      <div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto">
+      <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))">
         <div><span class="lbl">Inversión inicial (USD)</span><input class="in" id="sAmt" inputmode="decimal" value="${SIMIN.amount}"></div>
         <div><span class="lbl">Aporte cada mes (USD)</span><input class="in" id="sMon" inputmode="decimal" value="${SIMIN.monthly}"></div>
         <div><span class="lbl">Años hacia adelante</span><select class="in" id="sYrs">${[1,3,5,10,15,20,25,30].map(y => `<option value="${y}"${y === SIMIN.years ? " selected" : ""}>${y}</option>`).join("")}</select></div>
