@@ -54,7 +54,8 @@ def quality(f: dict, day: str):
     if ni[-1] > 0 and debt <= 3 * ni[-1]:
         n += 1
     ocf, cap = pit(f["ocf"], day), pit(f["capex"], day)
-    oe = [ocf[k] - cap.get(k, 0.0) for k in ni_k if k in ocf]
+    # capex que falta un año = sin dato (igual que la página desde el 2026-12-22), nunca cero
+    oe = [ocf[k] - (cap[k] if k in cap else 0.0) for k in ni_k if k in ocf and (k in cap or not cap)]
     if len(oe) >= 5 and np.mean(np.array(oe) > 0) >= 0.8 and oe[-1] > 0:
         n += 1
     sh_k, sh = history(f["sh"], day, 6)
@@ -75,6 +76,18 @@ def label(q, ratio, buy_mos=0.25, sell_x=2.0):
     if q <= 2 or (ratio is not None and ratio >= sell_x):
         return "V"
     return "M"
+
+
+def quality_group(q):
+    """Lectura QX (2026-12-22): calidad alta = 5 reglas, media = 3-4, baja = 0-2."""
+    return "alta" if q == 5 else "media" if q >= 3 else "baja"
+
+
+def price_group(ratio):
+    """Precio contra el valor conservador: con descuento <= 0.75x, exigente >= 2x, razonable en medio."""
+    if ratio is None:
+        return None
+    return "descuento" if ratio <= 0.75 else "exigente" if ratio >= 2.0 else "razonable"
 
 
 def main():
@@ -241,6 +254,13 @@ def main():
     for x in SELL:
         g = group(sell_x=x, which="V")
         print(f"| Vender con umbral {x:g}x | {g['ann']:+.1%} | {g['vsUni']:+.1%} | {g['t']:.2f} |")
+    qual = {k: group(pred=lambda q, ratio, k=k: quality_group(q) == k) for k in ("alta", "media", "baja")}
+    price = {k: group(pred=lambda q, ratio, k=k: price_group(ratio) == k) for k in ("descuento", "razonable", "exigente")}
+    print("\n## Lectura QX (desde 2026-12-22): calidad y precio por separado\n")
+    print("| Grupo | Anual | Ventaja anual vs universo | t | Empresas promedio |")
+    print("|---|---|---|---|---|")
+    for k, g in [*(("Calidad " + k, v) for k, v in qual.items()), *(("Precio " + k, v) for k, v in price.items())]:
+        print(f"| {k} | {g['ann']:+.1%} | {g['vsUni']:+.1%} | {g['t']:.2f} | {g['avgN']:.0f} |")
     gq = group(pred=lambda q, ratio: q <= 2)
     gp = group(pred=lambda q, ratio: q > 2 and ratio is not None and ratio >= 2.0)
     print(f"| Vender sólo por calidad (≤ 2 reglas) | {gq['ann']:+.1%} | {gq['vsUni']:+.1%} | {gq['t']:.2f} |")
@@ -270,7 +290,9 @@ def main():
            "rule": "Comprar: 5/5 calidad y margen >= 25%; Vender: <= 2/5 o precio >= 2x valor conservador; Mantener: resto",
            "groups": {k: {kk: vv for kk, vv in base[k].items() if kk != "_q"} for k in "CMV"},
            "universe": {"ann": round(uni_ann, 4)}, "spy": {"ann": round(spy_ann, 4)},
-           "byYear": by_year, "last3": last3, "last3From": qdates[k3[0]]}
+           "byYear": by_year, "last3": last3, "last3From": qdates[k3[0]],
+           "quality": {k: {kk: vv for kk, vv in g.items() if kk != "_q"} for k, g in qual.items()},
+           "price": {k: {kk: vv for kk, vv in g.items() if kk != "_q"} for k, g in price.items()}}
     print("\nLABELS_JSON " + json.dumps(out, ensure_ascii=False))
 
 
