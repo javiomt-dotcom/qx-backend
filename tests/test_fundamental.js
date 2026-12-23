@@ -315,27 +315,115 @@ t("perfil CNBV: categorías con riesgo y rendimiento crecientes y confirmación 
   assert.strictEqual(P.needsReview(null, null, now), false);
 });
 
-t("etiquetas: regla base fija y ajuste por perfil", () => {
+t("Lectura QX: calidad y precio, igual para todos y sin verbos de acción", () => {
   const yrs = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
   const ser = (f) => Object.fromEntries(yrs.map((y, i) => [y, f(i)]));
   const sec = { series: { ni: ser(() => 100), eq: ser(() => 400), ltd: ser(() => 50), ocf: ser(() => 130), capex: ser(() => 30),
                           sh: ser(() => 1000), rev: ser((i) => 1000 * Math.pow(1.03, i)) } };
   const cv = Q.dcfValue(Q.dcfConservative(sec, { netDebt: 0, shares: 1000 })).equity;
   const f = (ratio) => ({ mcap: cv * ratio, netDebt: 0, shares: 1000, financial: false });
-  assert.strictEqual(Q.tradeLabel(sec, f(0.6)).label, "C");
-  assert.strictEqual(Q.tradeLabel(sec, f(0.8)).label, "M");
-  assert.strictEqual(Q.tradeLabel(sec, f(2.1)).label, "V");
-  assert.strictEqual(Q.tradeLabel(sec, { ...f(1), financial: true }), null);
-  // perfil: muy movida para conservador -> Comprar baja a Mantener
-  const a = Q.tradeLabel(sec, f(0.6), { profile: "conservador", beta: 1.2 });
-  assert.strictEqual(a.base, "C"); assert.strictEqual(a.label, "M"); assert(a.changed && a.adj.length === 1);
-  assert.strictEqual(Q.tradeLabel(sec, f(0.6), { profile: "agresivo", beta: 1.2 }).label, "C");
-  // calidad 3/5 con perfil conservador -> Vender; con moderado se queda en Mantener
+  const r = (s2, k) => Q.reading(s2, f(k));
+  assert.strictEqual(r(sec, 0.6).quality, "alta"); assert.strictEqual(r(sec, 0.6).price, "descuento");
+  assert.strictEqual(r(sec, 1.2).price, "razonable");
+  assert.strictEqual(r(sec, 2.1).price, "exigente"); assert.strictEqual(r(sec, 2.1).quality, "alta");
+  assert.strictEqual(Q.reading(sec, { ...f(1), financial: true }), null);
+  assert(!/comprar|vender|mantener/i.test(r(sec, 2.1).text), "sin verbos de acción: " + r(sec, 2.1).text);
+  assert.strictEqual(Q.tradeLabel, undefined, "ya no hay etiqueta personalizada");
   const weak = JSON.parse(JSON.stringify(sec)); weak.series.ni[2021] = -10; weak.series.sh[2025] = 1200;
-  const qw = Q.tradeLabel(weak, f(1));
-  assert.strictEqual(qw.q, 3); assert.strictEqual(qw.label, "M");
-  assert.strictEqual(Q.tradeLabel(weak, f(1), { profile: "conservador" }).label, "V");
-  assert.strictEqual(Q.tradeLabel(weak, f(1), { profile: "moderado" }).label, "M");
+  assert.strictEqual(r(weak, 1).q, 3); assert.strictEqual(r(weak, 1).quality, "media");
+});
+
+t("DCF: flujo antes de intereses con WACC, sin contar la deuda dos veces", () => {
+  // La tasa: con deuda el WACC queda entre el costo de la deuda después de impuestos y el de las acciones
+  const d0 = Q.discountRate(0.04, 1);
+  const d1 = Q.discountRate(0.04, 1, { mcap: 600, debt: 400, interest: 24, tax: 0.25 });
+  near(d1.wE, 0.6, 1e-9, "peso de las acciones");
+  near(d1.wacc, 0.6 * d0.r + 0.4 * 0.06 * 0.75, 1e-9, "WACC");
+  assert(d1.r < d0.r, "con deuda la tasa baja");
+  // El margen suma de vuelta los intereses después de impuestos
+  const yrs = ["2021", "2022", "2023", "2024", "2025"], ser = (v) => Object.fromEntries(yrs.map((y) => [y, v]));
+  const sec = { series: { rev: ser(1000), ocf: ser(150), capex: ser(50), int: ser(40), tax: ser(25), pretax: ser(100) } };
+  const p = Q.dcfDefaults(sec, { netDebt: 400, debt: 400, mcap: 600, shares: 10, fy: "2025" }, { rf10: 0.04, beta: 1 });
+  near(p.margin, (150 - 50 + 40 * 0.75) / 1000, 1e-9, "margen de la empresa");
+  assert(p.wE < 1 && p.r === Q.clip(p.wacc, 0.06, 0.12));
+});
+
+t("DCF: ola de inversión, segunda opinión por NOPAT y capex faltante = sin dato", () => {
+  const yrs = ["2019", "2020", "2021", "2022", "2023", "2024", "2025"];
+  const ser = (f) => Object.fromEntries(yrs.map((y, i) => [y, f(i)]));
+  // 5 años normales (inversión = depreciación) y 2 de ola de inversión (inversión 4x)
+  const sec = { series: { rev: ser((i) => 1000 * 1.1 ** i), ocf: ser((i) => 300 * 1.1 ** i), da: ser((i) => 50 * 1.1 ** i),
+    capex: ser((i) => (i >= 5 ? 200 : 50) * 1.1 ** i), ebit: ser((i) => 280 * 1.1 ** i), tax: ser(() => 20), pretax: ser(() => 100),
+    ni: ser((i) => 220 * 1.1 ** i), eq: ser((i) => 800 * 1.1 ** i) } };
+  const p = Q.dcfDefaults(sec, { netDebt: 0, shares: 10 }, { rf10: 0.04, beta: 1 });
+  near(p.margin, 0.25, 1e-9, "la mediana de 7 años no se deja llevar por 2 años de ola");
+  near(p.marginMaint, 0.25, 1e-9, "mantenimiento = depreciación");
+  assert(p.capexToDa > 3.9, "detecta la ola");
+  near(p.nopatMargin, 0.28 * 0.8, 1e-9, "NOPAT");
+  const e = Q.dcfEbit(p);
+  assert(e && e.perShare > 0, "valor por NOPAT");
+  // con ROIC infinito (sin reinversión) y g = gt el valor es la perpetuidad del NOPAT
+  const flat = Q.dcfEbit({ rev0: 1000, nopatMargin: 0.1, roic: 1e9, g: 0.03, gt: 0.03, r: 0.08, years: 10, stage1: 5, netDebt: 0, shares: 1 });
+  near(flat.equity, (1000 * 0.1 * 1.03) / (0.08 - 0.03), 1e-6, "perpetuidad");
+  // capex que falta un año: ese año no cuenta (no se toma como cero)
+  const hole = { series: { ocf: { 2019: 100, 2020: 100, 2021: 100 }, capex: { 2019: 40, 2021: 40 }, rev: { 2019: 1000, 2020: 1000, 2021: 1000 } } };
+  const f2 = Q.fundamentals(hole, 10, {}, "Technology");
+  assert.strictEqual(f2.fcfSeries[2020], undefined, "año sin capex = sin dato");
+  assert.strictEqual(f2.fcfSeries[2021], 60);
+});
+
+t("balance: un renglón que falta en el último 10-K usa el anterior con nota, no cero", () => {
+  const sec = { series: { rev: { 2024: 100, 2025: 120 }, ni: { 2024: 10, 2025: 12 }, cash: { 2024: 5, 2025: 6 },
+                          sti: { 2023: 30, 2024: 40 }, ltd: { 2024: 10, 2025: 10 } } };
+  const f = Q.fundamentals(sec, 10, { marketCapitalization: 1000 }, "Technology");
+  near(f.cash, 6 + 40, 1e-9, "efectivo + inversiones del año anterior");
+  assert(f.notes.some((x) => /Inversiones de corto plazo: falta en el 10-K de 2025; se usa el de 2024/.test(x)));
+  assert.strictEqual(f.notes.length, 1, "la nota no se repite");
+});
+
+t("Altman: Z'' para no manufactureras, Z original para manufactureras", () => {
+  const sec = { series: { assets: { 2025: 1000 }, liab: { 2025: 400 }, eq: { 2025: 600 }, ca: { 2025: 300 }, cl: { 2025: 200 }, re: { 2025: 200 },
+                          ebit: { 2025: 100 }, rev: { 2025: 800 } } };
+  const sw = Q.altman(sec, 2000, "Software"), mf = Q.altman(sec, 2000, "Machinery");
+  assert.strictEqual(sw.model, "Z''"); assert.strictEqual(mf.model, "Z");
+  near(sw.z, 6.56 * 0.1 + 3.26 * 0.2 + 6.72 * 0.1 + 1.05 * 1.5, 1e-9, "Z''");
+  near(mf.z, 1.2 * 0.1 + 1.4 * 0.2 + 3.3 * 0.1 + 0.6 * 5 + 1.0 * 0.8, 1e-9, "Z");
+});
+
+t("TIR, tasa de cada mes, efectivo con interés y Sharpe con la tasa de su época", () => {
+  // TIR: meter 100 y sacar 110 un año después = 10%
+  near(Q.xirr([{ d: "2025-01-01", v: -100 }, { d: "2026-01-01", v: 110 }]), 0.10, 2e-3, "TIR de un año");
+  // dos compras: 100 hace 2 años y 100 hace 1 año, hoy valen 231 -> 10% al año (121 + 110)
+  near(Q.xirr([{ d: "2024-01-01", v: -100 }, { d: "2025-01-01", v: -100 }, { d: "2026-01-01", v: 231 }]), 0.10, 2e-3, "TIR con dos compras");
+  assert.strictEqual(Q.xirr([{ d: "2025-01-01", v: -100 }]), null);
+  const rs = Q.rfSeries(["2016-03-04", "2016-04-01", "2023-05-02"], { "2016-03": 0.003, "2016-04": 0.002, "2023-05": 0.05 }, 0.04);
+  assert.deepStrictEqual(rs, [0.003, 0.002, 0.05]);
+  // el efectivo gana la tasa: 100% efectivo al 5% anual rinde ~5% en un año
+  const days = bdays.slice(0, 253), S = { SPY: fakeSeries(days, (i) => 1 + 0.0004 * i), AAA: fakeSeries(days, (i) => 1 + 0.0004 * i) };
+  const ps = Q.portfolioSeries(S, { AAA: 0.5, __cash: 0.5 }, { rf: 0.05 });
+  const st = Q.riskStats(ps.r, ps.m, 0.05, ps.rf);
+  const sinInteres = Q.riskStats(Q.portfolioSeries(S, { AAA: 0.5, __cash: 0.5 }).r, ps.m, 0.05);
+  assert(st.ann > sinInteres.ann, "el efectivo con interés rinde más que el efectivo en cero");
+  // Sharpe: la misma serie con tasa 0% en su época da un Sharpe mayor que con la tasa de hoy (5%)
+  const r = ps.m.map((x, i) => x + 0.002 * Math.sin(i));
+  const hoy = Q.riskStats(r, ps.m, 0.05), epoca = Q.riskStats(r, ps.m, 0.05, r.map(() => 0));
+  assert(epoca.sharpe > hoy.sharpe, "Sharpe con la tasa de su época");
+});
+
+t("recompras netas y Monte Carlo con meses reales, retención de dividendos e ISR de SIC", () => {
+  const f = Q.fundamentals({ series: { rev: { 2024: 100, 2025: 110 }, ni: { 2024: 10, 2025: 12 }, sh: { 2024: 1000, 2025: 980 }, buyback: { 2025: 50 } } }, 10, {}, "Software");
+  near(f.netBuyback, 1000 / 980 - 1, 1e-12, "recompra neta = baja real de acciones");
+  let x = 100; const walk = bdays.map((_, i) => (x *= 1 + 0.012 * Math.sin(i * 0.9) + 0.0003));
+  const S = { VTI: { t: bdays, c: walk }, BND: fakeSeries(bdays, (i) => 1 + 0.00005 * i) };
+  const o = { years: 10, initial: 10000, monthly: 0, paths: 400, rf: 0.04 };
+  const boot = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, o), norm = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, method: "normal" });
+  assert.strictEqual(boot.method, "bootstrap"); assert.strictEqual(norm.method, "normal");
+  assert(boot.p10 < boot.p50 && boot.p50 < boot.p90);
+  const w30 = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, withholding: 0.30 }), w10 = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, withholding: 0.10 });
+  near(w30.expRet - w10.expRet, -0.6 * 0.013 * 0.20, 1e-12, "sin W-8BEN retienen 20 puntos más del dividendo");
+  // SIC: el ISR es sobre la ganancia real, así que deja más que 10% sobre la ganancia nominal
+  const sic = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, isrMode: "sic", isr: 0.10 }), ext = P.monteCarlo(S, { VTI: 0.6, BND: 0.4 }, { ...o, isrMode: "ext", isr: 0.10 });
+  assert(sic.real.p50 > ext.real.p50, "ISR sobre ganancia actualizada por inflación");
 });
 
 console.log(`\n${n} pruebas OK`);

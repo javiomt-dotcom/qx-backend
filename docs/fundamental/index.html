@@ -257,6 +257,7 @@ nav.mob{display:none}
 .lab{display:inline-block;font:700 12px var(--display);letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;border:1px solid;white-space:nowrap}
 .lab.C{color:var(--up);border-color:#2a6b55;background:rgba(79,199,159,.08)}.lab.M{color:var(--warn);border-color:#6b5a39;background:rgba(241,196,143,.06)}.lab.V{color:var(--down);border-color:#7a3236;background:rgba(242,103,107,.08)}
 .lab.big{font-size:22px;padding:4px 14px}
+.lab.P{color:var(--txt,#d8dee9);border-color:#5a6577;background:rgba(160,170,190,.06);text-transform:none;letter-spacing:.02em}
 .labbox{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
 @media (max-width:560px){.labbox{grid-template-columns:1fr}}
 .labbox ul{margin:6px 0 0 18px;padding:0}.labbox li{margin:3px 0;line-height:1.45}
@@ -367,7 +368,7 @@ th{font-size:11px}
       <button class="btn sm" id="bOut">Salir</button>
     </div>
   </div>
-  <div class="disc">Herramienta educativa: las etiquetas Comprar / Mantener / Vender salen de reglas automáticas y fijas, no de un asesor registrado ante la CNBV.<span class="dsrc"> Datos: SEC EDGAR, Finnhub, Alpaca y FRED.</span></div>
+  <div class="disc">Herramienta educativa: la Lectura QX (calidad y precio) sale de reglas automáticas y fijas, igual para todos. No es una recomendación de compra o venta ni viene de un asesor registrado ante la CNBV.<span class="dsrc"> Datos: SEC EDGAR, Finnhub, Alpaca y FRED.</span></div>
   <div class="banner" id="pfBanner" hidden><span>Aún no contestas tu perfil de inversionista. Con él se ajustan las observaciones y te muestro 4 o 5 portafolios modelo.</span><button class="btn sm pri" id="pfBannerGo">Contestar</button></div>
 
   <section id="t-perfil" hidden>
@@ -437,7 +438,7 @@ th{font-size:11px}
         </form>
         <div class="err" id="fErr"></div>
         <div class="scroll" id="favT"></div>
-        <p class="note">Toca un símbolo para ver su análisis completo y por qué tiene su etiqueta (Comprar / Mantener / Vender: regla fija ajustada a tu perfil, educativa). «Margen DCF» usa el mismo DCF de dos etapas de la pestaña Buscar (positivo = cotiza abajo de su valor estimado).</p>
+        <p class="note">Toca un símbolo para ver su análisis completo y su Lectura QX (calidad y precio contra su valor conservador, con reglas fijas e iguales para todos). «Margen DCF» usa el mismo DCF de dos etapas de la pestaña Buscar (positivo = cotiza abajo de su valor estimado).</p>
       </div>
     </div>
   </section>
@@ -601,7 +602,7 @@ async function renderIdeas(){
     <div class="scroll" style="margin-top:10px"><table><tr><th>Año</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr>${yrow(key, IDEAS_TAB === "garp" ? "Crecimiento + PEG ≤ 2" : "Canasta de crecimiento")}${yrow("SPY", "S&P 500")}${yrow("QQQ", "Nasdaq 100")}</table></div>
     <div class="lbl" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Las ${list.length} de hoy</span>
       <span class="seg" id="ideasSeg"><button data-k="growth" class="${IDEAS_TAB==="growth"?"on":""}">Más crecimiento</button><button data-k="garp" class="${IDEAS_TAB==="garp"?"on":""}">Crecimiento a precio razonable</button></span></div>
-    <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Utilidad por acción (3 años, al año)</th><th>PEG</th><th title="Etiqueta QX con regla fija, ajustada a tu perfil">Etiqueta</th><th title="DCF de dos etapas: positivo = abajo de su valor estimado">Margen DCF</th><th>Beta</th><th>1 año</th></tr>
+    <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Utilidad por acción (3 años, al año)</th><th>PEG</th><th title="Lectura QX: calidad y precio con reglas fijas, igual para todos">Lectura QX</th><th title="DCF de dos etapas: positivo = abajo de su valor estimado">Margen DCF</th><th>Beta</th><th>1 año</th></tr>
       ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(x.name || "")}</td><td class="up">${pct(x.revG3,0,true)}</td><td class="${cls(x.epsG3)}">${pct(x.epsG3,0,true)}</td><td>${x.peg ? fx(x.peg,1) : "—"}</td>${crecCells(x.symbol)}</tr>`).join("")}
     </table></div>
     <p class="note">PEG aquí = P/U del último año entre el crecimiento de la utilidad por acción de los últimos 3 años; cuando ese crecimiento fue enorme (salir de pérdidas o de un año malo) el PEG sale casi 0 y exagera lo barato, porque ese ritmo casi nunca se repite. Toca un símbolo para ver su valuación por múltiplos, DCF y calidad. La lista se actualiza cuando volvemos a correr la investigación (research_growth.py). Ofrecer selecciones de acciones a clientes como recomendación puede requerir registro ante la CNBV.</p>`);
@@ -609,54 +610,54 @@ async function renderIdeas(){
   for (const a of el.querySelectorAll("[data-is]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.is); };
 }
 
-// ---------- etiquetas Comprar / Mantener / Vender ----------
-// Base fija (igual para todos) + ajuste por tu perfil activo. Reglas en calc.js (tradeLabel) y su historial en labels.json.
+// ---------- Lectura QX: calidad y precio (igual para todos) ----------
+// Reglas en calc.js (reading) y su historial en labels.json (research_labels.py). Desde el 22-dic-2026 reemplaza a
+// Comprar / Mantener / Vender: no usa verbos de acción ni se ajusta al perfil.
 let LABELS = null;
 async function loadLabels(){ if (LABELS) return LABELS; try { LABELS = await (await fetch("labels.json", {cache: "no-cache"})).json(); } catch { LABELS = {}; } return LABELS; }
-function labelOf(sec, price, metric, sector, beta, alt){
+function labelOf(sec, price, metric, sector){
   if (!sec || sec.none || !price) return null;
   const f = QX.fundamentals(sec, price, metric || {}, sector);
   if (!f || f.financial) return null;
-  const altZone = alt !== undefined ? alt : QX.altman(sec, f.mcap)?.zone;
-  return QX.tradeLabel(sec, f, {profile: EV ? EV.profile : null, beta: beta ?? metric?.beta, altZone});
+  return QX.reading(sec, f);
 }
-const labChip = (L, big=false) => L ? `<span class="lab ${L.label}${big?" big":""}" title="${esc(L.why.concat(L.adj).join("; "))}">${L.text}</span>` : `<span class="mut" title="Sin etiqueta: ETF, banco/aseguradora o sin datos de la SEC">—</span>`;
+const P_SHORT = { descuento: "con descuento", razonable: "razonable", exigente: "exigente" };
+const labChip = (L, big=false) => L ? `<span class="lab ${L.cls}${big?" big":""}" title="${esc(L.text + ": " + L.why.join("; "))}">${esc(L.qText)}</span>${L.price ? ` <span class="lab P${big?" big":""}" title="Precio contra su valor conservador">${esc(big ? L.pText : P_SHORT[L.price])}</span>` : ""}` : `<span class="mut" title="Sin lectura: ETF, banco/aseguradora o sin datos de la SEC">—</span>`;
 function labelRecordHtml(){
-  const R = LABELS || {}, g = R.groups;
-  if (!g) return `<p class="note">El historial de esta regla (backtest de 10 años con datos como se veían en cada fecha) se está calculando y aparecerá aquí.</p>`;
-  const row = (k, n) => `<tr><td class="l"><span class="lab ${k}">${n}</span></td><td class="${cls(g[k].ann - R.spy.ann)}">${pct(g[k].ann,1,true)}</td><td class="${cls(g[k].vsUni)}">${pct(g[k].vsUni,1,true)}</td><td>${fx(g[k].t)}</td><td>${g[k].beatSpy!=null ? pct(g[k].beatSpy,0) : "—"}</td><td>${fx(g[k].avgN,0)}</td></tr>`;
-  const l3 = R.last3 || {};
-  return `<div class="scroll"><table><tr><th class="l">Etiqueta base</th><th>Al año</th><th>vs promedio de acciones</th><th>t</th><th>Trimestres que ganó al S&P</th><th>Empresas</th></tr>
-    ${row("C","Comprar")}${row("M","Mantener")}${row("V","Vender")}
-    <tr><td class="l mut">Promedio de acciones</td><td>${pct(R.universe.ann,1,true)}</td><td>—</td><td></td><td></td><td></td></tr>
-    <tr><td class="l mut">S&P 500</td><td>${pct(R.spy.ann,1,true)}</td><td>—</td><td></td><td></td><td></td></tr></table></div>
-    <p class="note">Backtest ${esc(R.from||"")} a ${esc(R.to||"")} (${R.quarters||"—"} trimestres): cada trimestre se etiquetó a las 1,000 acciones más negociadas de ese momento con sus 10-K ya publicados, y se midió cuánto rindió cada grupo hasta el siguiente trimestre (con dividendos, sin costos). Una t menor a 2 quiere decir que la diferencia puede ser suerte. Últimos 3 años: Comprar ${pct(l3.C,0,true)}, Mantener ${pct(l3.M,0,true)}, Vender ${pct(l3.V,0,true)}, S&P ${pct(l3.SPY,0,true)}. El ajuste por perfil no se probó: sólo quita riesgo.</p>`;
+  const R = LABELS || {}, Q = R.quality, Pg = R.price;
+  if (!Q || !Pg) return `<p class="note">El historial de estos grupos (backtest de 10 años con datos como se veían en cada fecha) se está recalculando y aparecerá aquí.</p>`;
+  const row = (g, k, n, c) => g[k] ? `<tr><td class="l"><span class="lab ${c}">${n}</span></td><td class="${cls(g[k].ann - R.spy.ann)}">${pct(g[k].ann,1,true)}</td><td class="${cls(g[k].vsUni)}">${pct(g[k].vsUni,1,true)}</td><td>${fx(g[k].t)}</td><td>${fx(g[k].avgN,0)}</td></tr>` : "";
+  const head = (t) => `<tr><th class="l">${t}</th><th>Al año</th><th>vs promedio de acciones</th><th>t</th><th>Empresas</th></tr>`;
+  return `<div class="scroll"><table>${head("Calidad")}
+    ${row(Q,"alta","Alta","C")}${row(Q,"media","Media","M")}${row(Q,"baja","Baja","V")}
+    ${head("Precio")}
+    ${row(Pg,"descuento","Con descuento","P")}${row(Pg,"razonable","Razonable","P")}${row(Pg,"exigente","Exigente","P")}
+    <tr><td class="l mut">Promedio de acciones</td><td>${pct(R.universe.ann,1,true)}</td><td>—</td><td></td><td></td></tr>
+    <tr><td class="l mut">S&P 500</td><td>${pct(R.spy.ann,1,true)}</td><td>—</td><td></td><td></td></tr></table></div>
+    <p class="note">Backtest ${esc(R.from||"")} a ${esc(R.to||"")} (${R.quarters||"—"} trimestres): cada trimestre se calificó a las 1,000 acciones más negociadas de ese momento con sus 10-K ya publicados, y se midió cuánto rindió cada grupo hasta el siguiente trimestre (con dividendos, sin costos ni impuestos). Una t menor a 2 quiere decir que la diferencia puede ser suerte: ningún grupo es una señal para comprar o vender.</p>`;
 }
 function labelPanel(C){
   const L = C.label;
   if (!L) return "";
-  const P = EV ? PLABEL(EV.profile) : null;
-  return panel("Etiqueta QX", P ? `ajustada a tu perfil ${esc(P)}` : "regla base · contesta tu perfil para ajustarla", `
+  return panel("Lectura QX", "calidad y precio · igual para todos", `
     <div class="labbox"><div>${labChip(L, true)}</div><div>
       <div><b>Por qué:</b> ${esc(L.why.join("; "))}.</div>
-      ${L.changed ? `<div style="margin-top:6px"><b>Ajuste por tu perfil:</b> la regla base dice <span class="lab ${L.base}">${L.baseText}</span>, pero ${esc(L.adj.join("; "))}.</div>` : P ? `<div class="mut" style="margin-top:6px">Tu perfil ${esc(P)} no cambia la etiqueta base.</div>` : ""}
       <details class="gl" style="margin-top:8px"><summary>Cómo se decide</summary><ul>
-        <li><span class="lab C">Comprar</span> pasa las 5 reglas de calidad y vale en bolsa 75% o menos de su valor conservador (margen de seguridad ≥ 25%).</li>
-        <li><span class="lab V">Vender</span> pasa 2 reglas o menos, o vale en bolsa 2 veces o más su valor conservador.</li>
-        <li><span class="lab M">Mantener</span> todo lo demás.</li>
-        <li>Ajuste por perfil: Comprar baja a Mantener si la beta pasa el tope de tu perfil (su rango + 0.2). En perfiles conservador y moderado conservador, Mantener sube a Vender con 3 reglas o menos o Altman Z en peligro.</li>
-        <li>Reglas fijadas el 5-dic-2026 antes de ver resultados. Bancos, aseguradoras y ETFs no llevan etiqueta.</li></ul></details>
+        <li><b>Calidad:</b> <span class="lab C">Alta</span> pasa las 5 reglas de calidad (ROE, sin pérdidas, deuda, ganancias del dueño y acciones en circulación). <span class="lab M">Media</span> pasa 3 o 4. <span class="lab V">Baja</span> pasa 2 o menos.</li>
+        <li><b>Precio</b> contra su valor conservador (flujo del dueño promedio de 3 años, crecimiento máximo 8%, tasa 10%): <span class="lab P">con descuento</span> si vale en bolsa 75% o menos; <span class="lab P">exigente</span> si vale 2 veces o más; <span class="lab P">razonable</span> en medio.</li>
+        <li>El valor conservador es un «piso»: castiga a las empresas que crecen rápido. Un precio exigente no quiere decir que la acción vaya a bajar; quiere decir que el mercado ya cuenta con mucho crecimiento.</li>
+        <li>Es igual para todos: no cambia con tu perfil. Bancos, aseguradoras y ETFs no llevan lectura.</li></ul></details>
     </div></div>
     <div style="margin-top:10px">${labelRecordHtml()}</div>
-    <p class="note"><b>Aviso:</b> etiqueta automática con reglas fijas, con fines educativos. QX no está registrado como asesor en inversiones ante la CNBV (art. 225 LMV); antes de invertir revisa tu situación con un asesor registrado.</p>`, "labP");
+    <p class="note"><b>Aviso:</b> lectura automática con reglas fijas, con fines educativos. No es una recomendación de compra, venta o mantener. QX no está registrado como asesor en inversiones ante la CNBV (art. 225 LMV).</p>`, "labP");
 }
 
 // ---------- página Crecimiento: las ideas de crecimiento investigadas una por una ----------
 let CRB = null;
 async function renderCrec(){
   $("crecOut").innerHTML = panel("Empresas con potencial de crecimiento", "investigación con reglas fijas", `
-    <p style="margin:0 0 6px">Buscamos entre las 1,000 acciones más negociadas de EE. UU. las que hoy pasan reglas de crecimiento medibles, y para cada una revisamos su valuación (DCF), su calidad, su riesgo y su etiqueta QX ajustada a tu perfil. Toca un símbolo para ver el análisis completo.</p>
-    <p class="note" style="margin:0">Crecer rápido no es lo mismo que ser buena compra: muchas de estas empresas ya cotizan caras, por eso varias salen como Mantener o Vender.</p>`);
+    <p style="margin:0 0 6px">Buscamos entre las 1,000 acciones más negociadas de EE. UU. las que hoy pasan reglas de crecimiento medibles, y para cada una revisamos su valuación (DCF), su calidad, su riesgo y su Lectura QX (calidad y precio). Toca un símbolo para ver el análisis completo.</p>
+    <p class="note" style="margin:0">Crecer rápido no es lo mismo que ser buena compra: muchas de estas empresas ya cotizan caras, por eso varias salen con «precio exigente».</p>`);
   await renderIdeas();
   if (!IDEAS) return;
   const syms = [...new Set([...(IDEAS.growth||[]), ...(IDEAS.garp||[])].map(x => x.symbol))].slice(0, 30);
@@ -747,14 +748,13 @@ function build(d){
   const isEtf = !!prof.empty || !!QX.etfClass(d.symbol);
   const f = !isEtf && d.sec && !d.sec.none ? QX.fundamentals(d.sec, price, d.metric || {}, prof.finnhubIndustry) : null;
   const rf = d.rf?.t3m ?? 0.04, rf10 = d.rf?.t10y ?? 0.045;
-  const risk = QX.stockRisk(d.prices, d.spy, rf);
+  const risk = QX.stockRisk(d.prices, d.spy, rf, d.rf?.monthly?.tb3);
   const dcfP = f && !f.financial ? QX.dcfDefaults(d.sec, f, {rf10, beta: risk?.beta5m ?? d.metric?.beta}) : null;
   const cons = f && !f.financial ? QX.dcfValue(QX.dcfConservative(d.sec, f)) : null;   // método del backtest Buffett
-  const alt = f && !f.financial ? QX.altman(d.sec, f.mcap) : null;
-  const label = !isEtf && f && !f.financial ? QX.tradeLabel(d.sec, f, {profile: EV ? EV.profile : null, beta: risk?.beta5m ?? d.metric?.beta, altZone: alt?.zone}) : null;
+  const alt = f && !f.financial ? QX.altman(d.sec, f.mcap, prof.finnhubIndustry) : null;
+  const label = !isEtf && f && !f.financial ? QX.reading(d.sec, f) : null;
   return { d, price, prof, isEtf, f, risk, rf, rf10, dcfP, cons, label, alt,
-           pio: f && !f.financial ? QX.piotroski(d.sec) : null,
-           alt: f && !f.financial ? QX.altman(d.sec, f.mcap) : null };
+           pio: f && !f.financial ? QX.piotroski(d.sec) : null };
 }
 
 // De qué fecha es cada dato, y aviso cuando la fuente falló y se usa lo guardado
@@ -766,6 +766,7 @@ function dataDates(C){
   if (d.rf?.date) bits.push(`tasas del Tesoro al ${esc(d.rf.date)}`);
   const day = qd || pd;
   if (day && (Date.now() - Date.parse(day + "T21:00:00Z")) / 864e5 > 4) warn.push(`el último precio es del ${esc(day)}`);
+  for (const x of f?.notes || []) warn.push(esc(x));
   for (const x of d.stale || []) warn.push(`no pude actualizar ${esc(x.what)}; uso lo guardado el ${esc(String(x.at).slice(0, 10))}`);
   return `<p class="note" style="margin:6px 0">Datos: ${bits.join(" · ") || "—"}.${warn.length ? ` <b class="amb">⚠ Ojo: ${warn.join("; ")}.</b>` : ""}</p>`;
 }
@@ -956,7 +957,6 @@ function aiWire(C){
 
 function renderCompany(){
   const C = CUR, {d, f, risk, price, prof} = C, m = d.metric || {};
-  if (C.label) C.label = QX.tradeLabel(d.sec, f, {profile: EV ? EV.profile : null, beta: risk?.beta5m ?? m.beta, altZone: C.alt?.zone});   // por si cambiaste de perfil
   const dv = DCF ? QX.dcfValue(DCF) : null;
   const name = prof.name || d.sec?.name || d.symbol;
   const inFav = FAV.some(x => x.symbol === d.symbol);
@@ -1009,9 +1009,10 @@ function renderCompany(){
     h += panel("Lo que el negocio te regresa", "rendimientos", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
       ${vrow("Rendimiento de flujo libre", `<span class="${cls(f.fcfYield)}">${pct(f.fcfYield,1)}</span>`, "Flujo libre del año entre el valor en bolsa. Como una «tasa» que genera el negocio. S&P ≈ 3–4%.")}
       ${vrow("Rendimiento de utilidades (EBIT/EV)", pct(f.earnYield,1), "La métrica de Greenblatt: más alto = más barato.")}
-      ${vrow("Dividendo", pct(f.divYield,2), ok(f.payout) ? `Reparte ${pct(f.payout,0)} de su utilidad.` : "")}
-      ${vrow("Recompras", pct(f.buybackYield,2), "Dinero usado en recomprar acciones entre el valor en bolsa.")}
-      ${vrow("Total al accionista", pct(f.shYield,2), "Dividendo + recompras.")}
+      ${vrow("Dividendo", pct(f.divYield,2), (ok(f.payout) ? `Reparte ${pct(f.payout,0)} de su utilidad. ` : "") + (f.divYield > 0 ? `Para ti, ya con la retención de EE. UU. (${pct(taxWh(),0)}${TAX.w8 ? ", con W-8BEN" : ", sin W-8BEN"}): ${pct(f.divYield * (1 - taxWh()),2)}.` : ""))}
+      ${vrow("Recompras (brutas)", pct(f.buybackYield,2), "Dinero usado en recomprar acciones entre el valor en bolsa. Parte puede sólo tapar las acciones que reparte a empleados.")}
+      ${vrow("Recompras netas", pct(f.netBuyback,2), "Cuánto bajaron de verdad las acciones en circulación en el año (negativo = hay más acciones).")}
+      ${vrow("Total al accionista", pct(f.shYield,2), "Dividendo + recompras netas.")}
       </table></div><p class="note">${REF}: cifras redondas para dar contexto, no un objetivo.</p>`);
   }
   h += `</div>`;
@@ -1048,7 +1049,7 @@ function renderCompany(){
       ${qrow("Cobertura de intereses", ok(f.coverage) ? f.coverage.toFixed(1)+"×" : "—", "Veces que la utilidad operativa paga los intereses. Abajo de 3× es delicado.")}
       ${qrow("Liquidez corriente", ok(f.current) ? f.current.toFixed(2) : "—", "Activos de corto plazo entre deudas de corto plazo.")}
       ${C.pio ? qrow("Piotroski F-score", `<b class="${C.pio.score>=7?"up":C.pio.score<=3?"down":"amb"}">${C.pio.score}/${C.pio.of}</b>`, "9 pruebas de mejora contra el año anterior. 7 o más = sólida; 3 o menos = débil.") : ""}
-      ${C.alt ? qrow("Altman Z", `<b class="${C.alt.zone==="segura"?"up":C.alt.zone==="peligro"?"down":"amb"}">${C.alt.z.toFixed(2)}</b>`, `Riesgo de quiebra. Arriba de 3 = zona segura; abajo de 1.8 = peligro. Hoy: zona ${C.alt.zone}.`) : ""}
+      ${C.alt ? qrow(C.alt.model === "Z" ? "Altman Z" : "Altman Z''", `<b class="${C.alt.zone==="segura"?"up":C.alt.zone==="peligro"?"down":"amb"}">${C.alt.z.toFixed(2)}</b>`, `Riesgo de quiebra, versión ${C.alt.model === "Z" ? "original (manufactureras)" : "Z'' (no manufactureras)"}. Arriba de ${C.alt.safe} = zona segura; abajo de ${C.alt.danger} = peligro. Hoy: zona ${C.alt.zone}.`) : ""}
       </table></div>
       ${C.pio ? `<details class="gl"><summary>Ver las pruebas de Piotroski</summary>${C.pio.items.map(i => `<div class="check"><span class="${i.ok?"ok":"no"}">${i.ok?"✓":"✗"}</span><span>${esc(i.name)}</span><span></span></div>`).join("")}</details>` : ""}`) + `</div>`;
 
@@ -1135,12 +1136,15 @@ function dcfHtml(dv){
       ${inp("dRev", "Ventas base", ((p.rev0||0)/1e9).toFixed(p.rev0 < 1e10 ? 3 : 1), "any", "mil M", p.rev0 ? "= " + big(p.rev0) : "")}
       ${inp("dM", "Margen de flujo libre", ((p.margin||0)*100).toFixed(1), "0.5", "%", p.rev0 && p.margin != null ? "flujo libre " + big(p.rev0 * p.margin) : "")}
       ${inp("dG", "Crecimiento años 1–5", (p.g*100).toFixed(1), "1", "%", `historia ${pct(p.gRaw,0)} al año`)}
-      ${inp("dR", "Tasa de descuento", (p.r*100).toFixed(1), "0.5", "%", "rendimiento que le pides")}
+      ${inp("dR", "Tasa de descuento", (p.r*100).toFixed(1), "0.5", "%", p.wE != null && p.wE < 0.995 ? "costo promedio del capital (WACC)" : "costo de las acciones")}
       ${inp("dGt", "Crecimiento perpetuo", (p.gt*100).toFixed(1), "0.5", "%", "después del año 10")}
       <div><span class="lbl">&nbsp;</span><button class="btn" id="dReset" style="width:100%">Restablecer</button></div>
     </div>
     <div class="grid2"><div>
-      <div class="lbl">Valor estimado por acción (caso base)</div>
+      <div class="lbl">Lo que el precio de hoy supone</div>
+      <div class="big amb">${ig && ig.g!=null && !ig.above && !ig.below ? `${pct(ig.g,1)} al año` : ig && ig.above ? "más de 80% al año" : ig && ig.below ? "ventas a la baja" : "—"}</div>
+      <p class="note" style="margin-top:2px">${ig && ig.g!=null ? (ig.above ? "Ni con 80% de crecimiento anual se justifica el precio." : ig.below ? "El precio se justifica aun si las ventas se encogen." : `Para valer ${money(price)}, sus ventas tendrían que crecer <b>${pct(ig.g,1)}</b> al año los próximos 5 años y luego bajar poco a poco a ${pct(p.gt,0)}. Crecieron ${pct(p.g3,0)} al año en 3 años y ${pct(p.g5,0)} en 5. Tú decides si ese ritmo es creíble.`) : "—"}</p>
+      <div class="lbl" style="margin-top:10px">Valor estimado por acción (caso base)</div>
       <div class="big ${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${dv && dv.perShare ? money(dv.perShare) : "—"}</div>
       <div>Precio ${money(price)} · ${mos==null ? "" : mos >= 0 ? `cotiza <b class="up">${pct(mos,0)} abajo</b> de este valor` : `cotiza <b class="down">${pct(-mos,0)} arriba</b> de este valor`}</div>
       <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -1148,9 +1152,13 @@ function dcfHtml(dv){
         ${scv("Base", sc.base, `crec. ${pct(p.g,0)} → ${pct(p.gt,0)}`)}
         ${scv("Optimista", sc.bull, `crec. ${pct(Math.min(p.g*1.5,p.g+0.15),0)}, margen +10%, tasa −1`)}
       </div>
+      ${sc.maint || sc.ebit ? `<div class="lbl" style="margin-top:8px">Otras dos lecturas, mismo crecimiento y tasa</div><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        ${scv("Inversión de crecimiento aparte", sc.maint, `margen ${pct(p.marginMaint,1)}: sólo resta la inversión que repone la depreciación`)}
+        ${scv("Por utilidad operativa", sc.ebit, `NOPAT ${pct(p.nopatMargin,1)} de las ventas, reinvierte crecimiento ÷ ROIC ${pct(p.roic,0)}`)}
+      </div>` : ""}
+      ${p.capexToDa > 1.5 ? `<p class="note"><b class="amb">Ola de inversión:</b> en su último año invirtió ${p.capexToDa.toFixed(1)} veces su depreciación. Si esa inversión es para crecer (centros de datos, fábricas nuevas), el caso base la castiga como si fuera para siempre; las otras dos lecturas no.</p>` : ""}
       <p class="note">${dv ? `Flujos de 10 años ${big(dv.pv)} + valor terminal ${big(dv.tv)} (${pct(dv.tvShare,0)} del total) ${p.netDebt >= 0 ? "− deuda neta " + big(p.netDebt) : "+ efectivo neto " + big(-p.netDebt)} = ${big(dv.equity)}, entre ${(p.shares/1e6).toFixed(0)} M acciones.` : "Con estos supuestos el flujo base es negativo o la tasa es menor que el crecimiento perpetuo: el DCF no da un valor confiable."}</p>
       ${p.hasSbc && p.sbcShare > 0.005 ? `<p class="note"><b>Pagos en acciones:</b> la empresa paga a sus empleados con acciones por ~${pct(p.sbcShare,1)} de sus ventas. Es un gasto real (diluye a los accionistas), así que el flujo libre aquí ya lo resta: margen ${pct(p.margin,1)} en vez de ${pct(p.marginNoSbc,1)}.${(() => { const g = QX.dcfValue({ ...p, margin: p.marginNoSbc }); return g && g.perShare && dv && dv.perShare ? ` Sin restarlo, como hacen muchas páginas, el valor sería ${money(g.perShare)}.` : ""; })()}</p>` : (p.hasSbc ? "" : `<p class="note">No encontré en la SEC el dato de pagos en acciones de esta empresa; si los tiene, este valor sale algo alto.</p>`)}
-      <p class="note"><b class="amb">DCF al revés:</b> ${ig && ig.g!=null ? (ig.above ? "ni con 80% de crecimiento anual se justifica el precio." : ig.below ? "el precio se justifica aun si las ventas se encogen." : `para valer ${money(price)}, sus ventas tendrían que crecer <b>${pct(ig.g,1)}</b> al año los próximos 5 años (y luego bajar poco a poco a ${pct(p.gt,0)}). Sus ventas crecieron ${pct(p.g3,0)} al año en 3 años y ${pct(p.g5,0)} en 5.`) : "—"}</p>
     </div><div>
       <div class="lbl">Sensibilidad: valor por acción</div>
       <div class="scroll"><table class="grid"><tr><th>Descuento \\ crec.</th>${grid.gs.map(g => `<th>${pct(g,0)}</th>`).join("")}</tr>
@@ -1159,8 +1167,8 @@ function dcfHtml(dv){
       <p class="note">Verde: cotiza abajo de ese valor. Rojo: arriba. El DCF es tan bueno como sus supuestos; mira el rango, no un solo número.</p>
     </div></div>
     <details class="gl"><summary>Cómo se calcula y de dónde salen los supuestos</summary>
-      <p class="note"><b>Método:</b> DCF de dos etapas. Flujo libre = ventas × margen de flujo libre (flujo operativo − inversión en activos). Años 1–5 las ventas crecen al ritmo de arriba; en los años 6–10 el crecimiento baja en línea recta hasta el perpetuo; después, valor terminal (crecimiento perpetuo para siempre). Todo se trae a hoy con la tasa de descuento y se suma el efectivo neto (o se resta la deuda neta).</p>
-      <p class="note"><b>Ventas base:</b> ${esc(p.revFrom || "último año")}${/12 meses/.test(p.revFrom || "") ? " (sumando los 10-Q más recientes, no sólo el último 10-K)" : " (último 10-K; no hay trimestres más nuevos)"}. <b>Margen:</b> mediana de ${(p.marginFrom||[]).map(x => x === "12m" ? "últimos 12 meses" : x).join(", ")}. <b>Crecimiento:</b> ${p.gYears ? `sólo hay ${p.gYears + 1} años de ventas, así que se usa su crecimiento de ${p.gYears} año${p.gYears > 1 ? "s" : ""}` : "promedio de sus ventas en 3 y 5 años"} (${pct(p.gRaw,1)}). Como el crecimiento alto casi nunca dura, arriba de 6% sólo se toma 40% del exceso, con tope de 25%: así queda en ${pct(p.g,1)}. <b>Tasa:</b> ${esc(p.rHow || "")}${ok(p.rRaw) && Math.abs(p.rRaw - p.r) > 0.001 ? ` = ${pct(p.rRaw,1)}, acotada entre 8% y 12%` : ""}. <b>Perpetuo:</b> 3%, cerca del crecimiento de la economía. <b>Deuda neta:</b> ${esc(p.ndFrom || "")}.</p>
+      <p class="note"><b>Método:</b> DCF de dos etapas. Flujo libre de la empresa = ventas × margen de flujo libre (flujo operativo + intereses después de impuestos − inversión en activos − pagos en acciones), es decir, antes de pagar a los acreedores; por eso se descuenta con el costo promedio del capital (WACC) y al final se resta la deuda neta. Años 1–5 las ventas crecen al ritmo de arriba; en los años 6–10 el crecimiento baja en línea recta hasta el perpetuo; después, valor terminal (crecimiento perpetuo para siempre). Todo se trae a hoy con la tasa de descuento y se suma el efectivo neto (o se resta la deuda neta).</p>
+      <p class="note"><b>Ventas base:</b> ${esc(p.revFrom || "último año")}${/12 meses/.test(p.revFrom || "") ? " (sumando los 10-Q más recientes, no sólo el último 10-K)" : " (último 10-K; no hay trimestres más nuevos)"}. <b>Margen:</b> mediana de hasta 7 años para no depender de un año raro: ${(p.marginFrom||[]).map(x => x === "12m" ? "últimos 12 meses" : x).join(", ")}. <b>Crecimiento:</b> ${p.gYears ? `sólo hay ${p.gYears + 1} años de ventas, así que se usa su crecimiento de ${p.gYears} año${p.gYears > 1 ? "s" : ""}` : "promedio de sus ventas en 3 y 5 años"} (${pct(p.gRaw,1)}). Como el crecimiento alto casi nunca dura, arriba de 6% sólo se toma 40% del exceso, con tope de 25%: así queda en ${pct(p.g,1)}. <b>Tasa:</b> ${esc(p.rHow || "")}${ok(p.rRaw) && Math.abs(p.rRaw - p.r) > 0.001 ? ` = ${pct(p.rRaw,1)}, acotada entre ${p.wE != null && p.wE < 0.995 ? "6%" : "8%"} y 12%` : ""}. <b>Perpetuo:</b> 3%, cerca del crecimiento de la economía. <b>Deuda neta:</b> ${esc(p.ndFrom || "")}.</p>
       ${C.cons && C.cons.perShare ? `<p class="note"><b>Referencia conservadora (backtest Buffett):</b> ${money(C.cons.perShare)} por acción. Usa el flujo libre promedio de 3 años fiscales y crecimiento máximo de 8%; castiga mucho a las empresas que crecen rápido y sirve como «piso», no como valor justo.</p>` : ""}
       <p class="note"><b>Otros sitios</b> (Alpha Spread, Simply Wall St, GuruFocus) usan la misma idea con otras piezas: estimados de analistas para el crecimiento, utilidad neta en vez de flujo libre o un múltiplo de salida (por ejemplo, 7× ventas al final) en vez de crecimiento perpetuo. Por eso sus números difieren; ningún DCF es «el bueno».</p>
       ${dv ? `<div class="scroll"><table><tr><th>Año</th><th>Crec.</th><th>Ventas</th><th>Flujo libre</th><th>Valor hoy</th></tr>${dv.rows.map(r => `<tr><td class="k">${r.t}</td><td>${pct(r.g,1)}</td><td>${big(r.rev)}</td><td>${big(r.fcf)}</td><td class="mut">${big(r.pv)}</td></tr>`).join("")}<tr><td class="k">Terminal</td><td>${pct(p.gt,1)}</td><td></td><td></td><td class="mut">${big(dv.tv)}</td></tr></table></div>` : ""}
@@ -1194,7 +1202,9 @@ function glossary(){
     ["Alfa", "La parte del rendimiento que no se explica por moverse con el mercado. Positivo = le ganó al mercado ajustando por beta. Con pocos años es mayormente ruido."],
     ["Peor caída (drawdown)", "La mayor pérdida desde un máximo hasta el mínimo siguiente."],
     ["Piotroski F-score", "9 pruebas simples de salud y mejora (utilidad, flujo, deuda, márgenes…). Sirve para detectar empresas que se están deteriorando."],
-    ["Altman Z", "Fórmula de 1968 que estima el riesgo de quiebra con liquidez, utilidades retenidas, utilidad operativa, valor de mercado y ventas. No aplica a bancos."],
+    ["Altman Z", "Fórmula que estima el riesgo de quiebra con liquidez, utilidades retenidas, utilidad operativa y deuda. La original (1968) es para manufactureras; para software, servicios o comercio se usa Z'' (1995). No aplica a bancos."],
+    ["WACC", "Costo promedio del capital: lo que piden los accionistas y los acreedores, pesado por cuánto pone cada uno. Es la tasa correcta para descontar el flujo libre de la empresa antes de intereses."],
+    ["Crecimiento implícito", "El crecimiento de ventas que necesita la empresa para valer lo que cuesta hoy, con los demás supuestos del DCF. Es más útil que un precio objetivo: tú decides si ese ritmo es creíble."],
     ["VaR 95%", "Pérdida de un día que sólo se supera 1 de cada 20 días, según la historia."],
   ];
   return `<details class="gl"><summary>Abrir glosario</summary><dl>${g.map(x => `<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join("")}</dl></details>`;
@@ -1284,10 +1294,10 @@ function renderPosTable(){
     const h = hs?.find(x => x.symbol === p.symbol);
     const price = h?.price, val = price ? price * p.shares : null, pl = price && p.cost ? price / p.cost - 1 : null;
     return `<div class="pcard"><div class="pc1"><a href="#${esc(p.symbol)}" class="sym" data-an="${esc(p.symbol)}">${esc(p.symbol)}</a><span class="pcn">${esc(h?.prof?.name || h?.bucket?.label || "")}</span><b>${money(val,0)}</b></div>
-      <div class="pc3"><div><span>Ganancia</span><b class="${cls(pl)}">${pct(pl,1,true)}</b></div>${PB ? `<div><span>Etiqueta</span><b>${labChip(posLabel(p.symbol, price))}</b></div>` : ""}<div><span>Peso</span><b>${tot && val ? pct(val/tot,1) : "—"}</b></div><div><span>Hoy</span><b class="${cls(h?.chg)}">${pct(h?.chg,2,true)}</b></div></div>
+      <div class="pc3"><div><span>Ganancia</span><b class="${cls(pl)}">${pct(pl,1,true)}</b></div>${PB ? `<div><span>Lectura QX</span><b>${labChip(posLabel(p.symbol, price))}</b></div>` : ""}<div><span>Peso</span><b>${tot && val ? pct(val/tot,1) : "—"}</b></div><div><span>Hoy</span><b class="${cls(h?.chg)}">${pct(h?.chg,2,true)}</b></div></div>
       <div class="pc4"><span>${fx(+p.shares, p.shares % 1 ? 3 : 0)} acciones · compra ${money(p.cost)} · precio ${money(price)}</span><span><button class="x" data-ed="${p.id}" title="Editar" aria-label="Editar ${esc(p.symbol)}">✎</button> <button class="x" data-del="${p.id}" title="Borrar" aria-label="Borrar ${esc(p.symbol)}">✕</button></span></div></div>`;
   }).join("") + (+SET.cash ? `<div class="pcard"><div class="pc1"><span class="mut">Efectivo / CETES</span><span class="pcn"></span><b>${money(+SET.cash,0)}</b></div><div class="pc4"><span>Peso ${tot ? pct(SET.cash/tot,1) : "—"}</span></div></div>` : "");
-  $("posT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th title="Etiqueta QX con regla fija, ajustada a tu perfil">Etiqueta</th><th>Acciones</th><th>Compra</th><th>Precio</th><th>Valor</th><th>Peso</th><th>Ganancia</th><th></th></tr>${rows}
+  $("posT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th title="Lectura QX: calidad y precio con reglas fijas, igual para todos">Lectura QX</th><th>Acciones</th><th>Compra</th><th>Precio</th><th>Valor</th><th>Peso</th><th>Ganancia</th><th></th></tr>${rows}
     ${+SET.cash ? `<tr><td class="mut">Efectivo / CETES</td><td></td><td></td><td></td><td></td><td>${money(+SET.cash,0)}</td><td>${tot ? pct(SET.cash/tot,1) : "—"}</td><td></td><td></td></tr>` : ""}</table>`;
   for (const b of $("posT").querySelectorAll("[data-del]")) b.onclick = async () => {
     if (!confirm("¿Borrar esta posición?")) return;
@@ -1309,18 +1319,29 @@ function renderPortfolio(){
   const cash = +SET.cash || 0, total = hs.reduce((s,h) => s + h.value, 0), port = total + cash;
   if (!hs.length){ $("portOut").innerHTML = `<div class="err">No encontré precios para tus posiciones.</div>`; return; }
   const weights = Object.fromEntries(hs.map(h => [h.symbol, h.value / port])); weights.__cash = cash / port;
-  const ps = QX.portfolioSeries(PH.series, weights);
-  const rf = PH.rf?.t3m ?? 0.04;
-  const st = ps ? QX.riskStats(ps.r, ps.m, rf) : null, sp = ps ? QX.riskStats(ps.m, ps.m, rf) : null;
+  const rf = PH.rf?.t3m ?? 0.04, rfm = PH.rf?.monthly?.tb3 || null;
+  const ps = QX.portfolioSeries(PH.series, weights, {rf, rfm});   // el efectivo gana la tasa de cada mes
+  const st = ps ? QX.riskStats(ps.r, ps.m, rf, ps.rf) : null, sp = ps ? QX.riskStats(ps.m, ps.m, rf, ps.rf) : null;
   const risk = ps && ps.syms.length ? QX.riskContrib(PH.series, weights, ps.syms) : null;
   const costBasis = hs.filter(h => h.cost).reduce((s,h) => s + h.cost*h.shares, 0), mktCost = hs.filter(h => h.cost).reduce((s,h) => s + h.value, 0);
   const pl = costBasis ? mktCost - costBasis : null, day = hs.reduce((s,h) => s + (h.chg!=null ? h.value - h.value/(1+h.chg) : 0), 0);
+  // Tu rendimiento real: TIR con la fecha de cada compra, y la ganancia en pesos con el tipo de cambio de cada mes
+  const today = new Date().toISOString().slice(0, 10), priceOf = Object.fromEntries(hs.map(h => [h.symbol, h.value / h.shares]));
+  const dated = POS.filter(p => p.cost && p.bought_on && priceOf[p.symbol]);
+  const irr = dated.length ? QX.xirr([...dated.map(p => ({d: p.bought_on, v: -p.cost * p.shares})), {d: today, v: dated.reduce((s, p) => s + priceOf[p.symbol] * p.shares, 0)}]) : null;
+  const fxm = PH.rf?.monthly?.mxn || null, fxNow = PH.rf?.usdmxn;
+  const fxAt = (d) => { if (!fxm) return null; const ks = Object.keys(fxm).filter(k => k <= d.slice(0, 7)).sort(); return ks.length ? fxm[ks[ks.length - 1]] : null; };
+  const mxDated = fxNow ? dated.filter(p => fxAt(p.bought_on)) : [];
+  const mxCost = mxDated.reduce((s, p) => s + p.cost * p.shares * fxAt(p.bought_on), 0), mxVal = mxDated.reduce((s, p) => s + priceOf[p.symbol] * p.shares * fxNow, 0);
+  const plMx = mxCost ? mxVal / mxCost - 1 : null;
   $("portAt").textContent = "Precios " + new Date(PH.at).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"});
   const kpi = (k, v, s, c="") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s||""}</div></div>`;
   let h = `<div class="kpis">
     ${kpi("Valor total", money(port,0), cash ? `incluye ${money(cash,0)} efectivo` : "")}
     ${kpi("Ganancia", pl!=null ? money(pl,0) : "—", pl!=null ? pct(pl/costBasis,1,true) + " sobre lo invertido" : "sin precios de compra", cls(pl))}
     ${kpi("Hoy", money(day,0), pct(day/(port-day),2,true), cls(day))}
+    ${kpi("Tu rendimiento anual (TIR)", irr != null ? pct(irr,1,true) : "—", irr != null ? `toma en cuenta cuándo compraste${dated.length < POS.length ? ` · ${dated.length} de ${POS.length} compras con fecha` : ""}` : "agrega precio y fecha de compra", cls(irr))}
+    ${kpi("Ganancia en pesos", plMx != null ? pct(plMx,1,true) : "—", plMx != null ? `con el dólar de cada compra y el de hoy (${fx(fxNow,2)})` : "hace falta fecha de compra", cls(plMx))}
     ${kpi("Beta", fx(st?.beta), "vs S&P 500 · 3 años")}
     ${kpi("Sharpe", fx(st?.sharpe), "SPY " + fx(sp?.sharpe))}
     ${kpi("Sortino", fx(st?.sortino), "SPY " + fx(sp?.sortino))}
@@ -1366,7 +1387,7 @@ function renderPortfolio(){
     ${row("Correlación con SPY", fx(st.corr), "1.00", "")}
     ${row("Error de seguimiento", pct(st.te,1), "", "Qué tan distinto se mueve del índice.")}
     ${row("Captura en subidas / bajadas", `${pct(st.upCapture,0)} / ${pct(st.downCapture,0)}`, "100% / 100%", "Ideal: más de 100% en subidas y menos en bajadas.")}
-    </table></div><p class="note">Tasa libre de riesgo ${pct(rf,2)} (${esc(PH.rf?.src||"supuesto")}). Rendimientos con dividendos.</p>` : `<p class="empty">Hace falta más historia de precios.</p>`);
+    </table></div><p class="note">${ps && ps.rfMonthly ? `Tasa libre de riesgo de cada mes (T-bill 3 meses, promedio del periodo ${pct(st.rfAvg,2)})` : `Tasa libre de riesgo ${pct(rf,2)} para todo el periodo`} (${esc(PH.rf?.src||"supuesto")}). El efectivo / CETES gana esa tasa. Rendimientos con dividendos, en dólares.</p>` : `<p class="empty">Hace falta más historia de precios.</p>`);
 
   const by = (keyf) => { const m = {}; for (const x of hs) m[keyf(x)] = (m[keyf(x)]||0) + x.value; if (cash) m["Efectivo / CETES"] = (m["Efectivo / CETES"]||0) + cash; return Object.entries(m).sort((a,b) => b[1]-a[1]); };
   const bars = (list, contrib) => `<div class="bars">${list.map(([k,v]) => `<div class="row"><span>${esc(k)}</span><div class="bar"><i style="width:${(v/port*100).toFixed(1)}%"></i>${contrib && contrib[k]!=null ? `<i class="b2" style="width:${Math.max(0,contrib[k]*100).toFixed(1)}%;top:5px;height:3px"></i>` : ""}</div><span>${pct(v/port,1)}</span></div>`).join("")}</div>`;
@@ -1389,6 +1410,12 @@ function renderPortfolio(){
 // ---------------- mi perfil ----------------
 let ANS = {}, EV = null, QEV = null, PFS = null, PSEL = 0, EDIT = false, NEWQ = 0, RISKY = null;
 let SIMD = null, SIMKEY = "", SIMERR = "", SIMIN = null, simBusy = false;
+// Cómo invierte (para impuestos): se guarda sólo en este dispositivo. mode "sic" = casa de bolsa mexicana (SIC, ISR 10%
+// sobre la ganancia actualizada por inflación); "ext" = broker extranjero (se acumula a tu tasa). w8 = firmó el W-8BEN.
+let TAX = (() => { try { return {mode: "sic", rate: 0.30, w8: true, ...JSON.parse(localStorage.getItem("qx_tax") || "{}")}; } catch { return {mode: "sic", rate: 0.30, w8: true}; } })();
+const saveTax = () => { try { localStorage.setItem("qx_tax", JSON.stringify(TAX)); } catch {} };
+const taxIsr = () => TAX.mode === "ext" ? TAX.rate : 0.10;
+const taxWh = () => TAX.w8 ? QX.WITHHOLD.w8 : QX.WITHHOLD.none;
 const PLABEL = (p) => QX.PROFILES[p]?.label || p;
 const HZ_YEARS = [1, 3, 5, 10, 20];
 const LEVELS = ["Principiante", "Básico", "Intermedio", "Avanzado"];
@@ -1646,10 +1673,13 @@ function renderResult(){
       <button class="btn sm ${i === PSEL ? "pri" : ""}" data-pick="${i}" style="margin-top:8px">${i === PSEL ? "Es el que simulo" : "Simular este"}</button></div></div>`).join("") + `</div>`;
 
   h += `<div class="p"><div class="ph"><h2>Simulación: ${esc(PFS[PSEL].name)}</h2><small>en dólares, dividendos reinvertidos, rebalanceo mensual</small></div><div class="pb">
-      <div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto">
+      <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))">
         <div><span class="lbl">Inversión inicial (USD)</span><input class="in" id="sAmt" inputmode="decimal" value="${SIMIN.amount}"></div>
         <div><span class="lbl">Aporte cada mes (USD)</span><input class="in" id="sMon" inputmode="decimal" value="${SIMIN.monthly}"></div>
         <div><span class="lbl">Años hacia adelante</span><select class="in" id="sYrs">${[1,3,5,10,15,20,25,30].map(y => `<option value="${y}"${y === SIMIN.years ? " selected" : ""}>${y}</option>`).join("")}</select></div>
+        <div><span class="lbl">Cómo inviertes</span><select class="in" id="sTax"><option value="sic"${TAX.mode === "sic" ? " selected" : ""}>Casa de bolsa mexicana (SIC)</option><option value="ext"${TAX.mode === "ext" ? " selected" : ""}>Broker extranjero (IBKR, Schwab…)</option></select></div>
+        <div${TAX.mode === "ext" ? "" : ' style="display:none"'} id="sRateW"><span class="lbl">Tu tasa de ISR</span><select class="in" id="sRate">${[0.1,0.2,0.3,0.35].map(r => `<option value="${r}"${r === TAX.rate ? " selected" : ""}>${Math.round(r*100)}%</option>`).join("")}</select></div>
+        <div><span class="lbl">¿Firmaste el W-8BEN?</span><select class="in" id="sW8"><option value="1"${TAX.w8 ? " selected" : ""}>Sí (retienen 10% de dividendos)</option><option value="0"${TAX.w8 ? "" : " selected"}>No o no sé (retienen 30%)</option></select></div>
         <div class="go"><button class="btn pri" id="sGo">Simular</button></div></div>
       <div id="simOut"><p class="mut"><span class="spin"></span>Bajando 10 años de precios de los ETFs…</p></div></div></div>`;
   h += `<p class="note">Estos portafolios son modelos educativos hechos con reglas fijas a partir de tus respuestas; no son asesoría de inversiones ni una recomendación personalizada de un asesor registrado ante la CNBV, y no garantizan ningún resultado. Antes de invertir revisa costos, impuestos en México por invertir en el extranjero y tu situación completa.</p>`;
@@ -1665,6 +1695,7 @@ function renderResult(){
     $("simOut")?.scrollIntoView({behavior: "smooth", block: "start"});
   };
   $("sGo").onclick = () => { readSimInputs(); renderResult(); };
+  $("sTax").onchange = () => { $("sRateW").style.display = $("sTax").value === "ext" ? "" : "none"; };
   const syms = [...new Set(["SPY", "BIL", ...Object.keys(REF), ...PFS.flatMap(p => Object.keys(p.w))])].sort();
   if (SIMD && SIMKEY === syms.join(",")) renderSim(); else loadSim(syms);
 }
@@ -1672,6 +1703,7 @@ function readSimInputs(){
   if (!$("sAmt")) return;
   const a = parseFloat($("sAmt").value.replace(/[^0-9.]/g, "")), m = parseFloat($("sMon").value.replace(/[^0-9.]/g, ""));
   SIMIN = {amount: a > 0 ? a : 10000, monthly: m >= 0 ? m : 0, years: +$("sYrs").value || 10};
+  if ($("sTax")){ TAX = {mode: $("sTax").value, rate: +$("sRate").value || 0.30, w8: $("sW8").value === "1"}; saveTax(); }
 }
 async function loadSim(syms){
   if (simBusy) return; simBusy = true;
@@ -1743,7 +1775,8 @@ function renderSim(){
       <p class="note">Ojo: 2016–2026 fue una década excepcional para la bolsa de EE. UU. (el S&P 500 rindió más de 12% al año, contra ~10% de su promedio histórico) y por eso casi cualquier portafolio con más bonos se ve «peor» aquí. El S&P 500 solo tuvo caídas de ${pct(spy?.maxDD,0)}; la pregunta importante es si tú las habrías aguantado sin vender. Si un ETF todavía no existía, su peso se repartió entre los demás. Los precios ya traen descontada la comisión de cada ETF, pero no la de tu broker, impuestos ni inflación.</p>`;
   } else h += `<p class="empty">No hay suficiente historia de precios para estos ETFs.</p>`;
 
-  const mc = QXP.monteCarlo(SIMD.series, p.w, {years: SIMIN.years, initial: o.initial, monthly: o.monthly, rf, paths: 2000, seed: 7});
+  const mc = QXP.monteCarlo(SIMD.series, p.w, {years: SIMIN.years, initial: o.initial, monthly: o.monthly, rf, paths: 2000, seed: 7,
+    isrMode: TAX.mode, isr: taxIsr(), withholding: taxWh()});
   const usdmxn = SIMD.rf?.usdmxn;
   const mxn = (x) => usdmxn && ok(x) ? `≈ ${money(x * usdmxn, 0)} pesos de hoy` : "en dólares de hoy";
   const yl = mc.bands.map(b => b.y === 0 ? "hoy" : `año ${b.y}`);
@@ -1755,7 +1788,7 @@ function renderSim(){
       ${kpi("Terminar abajo de lo aportado", pct(mc.probBelow,0), "aportarías " + money(mc.contributed,0), mc.probBelow > 0.2 ? "down" : "")}
       ${kpi("Caída de 30% o más", pct(mc.probDD30,0), "en algún momento del camino", mc.probDD30 > 0.3 ? "down" : "")}
     </div>
-    <div class="lbl" style="margin-top:10px">Lo que te quedaría de verdad (después de comisiones, ISR al vender e inflación, en dinero de hoy)</div>
+    <div class="lbl" style="margin-top:10px">Lo que te quedaría de verdad (después de comisiones, retención de dividendos, ISR al vender e inflación, en dinero de hoy)</div>
     <div class="kpis">
       ${kpi("Escenario malo", money(mc.real.p10,0), mxn(mc.real.p10), cls(mc.real.p10 - mc.real.contributedReal))}
       ${kpi("Escenario típico", money(mc.real.p50,0), mxn(mc.real.p50), cls(mc.real.p50 - mc.real.contributedReal))}
@@ -1764,8 +1797,8 @@ function renderSim(){
     </div>
     ${svgChart(yl, [{v: mc.bands.map(b => o.initial + o.monthly * 12 * b.y), color:"#8e98a2", w:1.2, dash:"4 4"}, {v: mc.bands.map(b => b.p50), color:"#e08a57", w:2}, {v: mc.bands.map(b => b.p10), color:"#f2676b", w:1.1}, {v: mc.bands.map(b => b.p90), color:"#4fc79f", w:1.1}], {lo: mc.bands.map(b => b.p10), hi: mc.bands.map(b => b.p90), color:"#e08a57"}, kmoney)}
     <div class="legend" style="flex-wrap:wrap"><span><i style="background:#4fc79f"></i>Bueno (90)</span><span><i style="background:#e08a57"></i>Típico (50)</span><span><i style="background:#f2676b"></i>Malo (10)</span><span><i style="background:#8e98a2"></i>Lo aportado</span></div>
-    <p class="note">Cómo se calcula: cada ETF se mueve con su volatilidad y su correlación reales desde 2016, pero con rendimientos esperados más bajos que los de la última década, a propósito: acciones de EE. UU. 6.5% al año, internacionales 7%, emergentes 7.5%, bonos 4.3%, oro 4% y efectivo a la tasa de hoy (${pct(rf,1)}). A eso se le resta la comisión anual de cada ETF (${pct(mc.fee,2)} en promedio para este portafolio), así que supone ${pct(mc.expRet,1)} al año antes de inflación. Son escenarios para entender el rango posible, no un pronóstico: la realidad puede salir fuera de la banda.</p>
-    <p class="note"><b>«Lo que te quedaría de verdad»</b> resta un ISR aproximado de ${pct(mc.real.isr,0)} sobre la ganancia al vender y una inflación de ${pct(mc.real.inflation,1)} al año en dólares. El ISR de un residente en México que invierte con un broker del extranjero depende de su caso (puede ser 10% o la tasa de tu declaración anual, y los dividendos pagan aparte): confírmalo con un contador. ${usdmxn ? `Los pesos usan el tipo de cambio de hoy (${fx(usdmxn,2)} por dólar, Reserva Federal vía FRED, dato al ${esc(SIMD.rf.usdmxnDate || "")}). A largo plazo el peso suele perder contra el dólar más o menos lo que México tiene de inflación extra, así que en pesos de hoy el resultado se parece; en plazos cortos el tipo de cambio puede mover el resultado 20% o más para cualquier lado.` : "No tengo el tipo de cambio de hoy, así que no muestro pesos."} No incluye la comisión de tu broker ni el costo de comprar y vender.</p>`;
+    <p class="note">Cómo se calcula: ${mc.method === "bootstrap" ? `cada escenario toma meses reales de la historia (${mc.months} meses desde 2016, todos los ETFs del mismo mes juntos), así incluye las caídas fuertes como marzo de 2020 tal como pasaron,` : "cada ETF se mueve con su volatilidad y su correlación reales desde 2016,"} pero con rendimientos esperados más bajos que los de la última década, a propósito: acciones de EE. UU. 6.5% al año, internacionales 7%, emergentes 7.5%, bonos 4.3%, oro 4% y efectivo a la tasa de hoy (${pct(rf,1)}). A eso se le resta la comisión anual de cada ETF y lo que retienen de dividendos (${pct(mc.fee,2)} en total para este portafolio), así que supone ${pct(mc.expRet,1)} al año antes de inflación. Son escenarios para entender el rango posible, no un pronóstico: la realidad puede salir fuera de la banda.</p>
+    <p class="note"><b>«Lo que te quedaría de verdad»</b> resta ${mc.isrMode === "sic" ? `ISR de 10% sobre la ganancia ya actualizada por inflación (así lo calcula una casa de bolsa mexicana en el SIC)` : `ISR de ${pct(mc.real.isr,0)} sobre la ganancia nominal (con broker extranjero la ganancia se acumula a tu tasa en la declaración anual)`}, la retención de EE. UU. de ${pct(mc.withholding,0)} a los dividendos de acciones${mc.withholding > 0.1 ? " (sin W-8BEN; con él baja a 10%)" : " (con W-8BEN)"} y una inflación de ${pct(mc.real.inflation,1)} al año en dólares. Son aproximaciones: tu caso fiscal (dividendos en tu declaración, crédito por la retención, pérdidas) confírmalo con un contador. ${usdmxn ? `Los pesos usan el tipo de cambio de hoy (${fx(usdmxn,2)} por dólar, Reserva Federal vía FRED, dato al ${esc(SIMD.rf.usdmxnDate || "")}). A largo plazo el peso suele perder contra el dólar más o menos lo que México tiene de inflación extra, así que en pesos de hoy el resultado se parece; en plazos cortos el tipo de cambio puede mover el resultado 20% o más para cualquier lado.` : "No tengo el tipo de cambio de hoy, así que no muestro pesos."} No incluye la comisión de tu broker ni el costo de comprar y vender.</p>`;
   if (SIMD.errors?.length) h += `<p class="note">Avisos de datos: ${esc(SIMD.errors.join("; "))}</p>`;
   if (SIMD.stale?.length) h += `<p class="note"><b class="amb">⚠ Ojo:</b> no pude actualizar ${esc(SIMD.stale.map(x => x.what + " (uso lo guardado el " + String(x.at).slice(0,10) + ")").join("; "))}.</p>`;
   el.innerHTML = h;
@@ -1822,10 +1855,10 @@ function renderFav(){
     const price = q.last, mos = MOS[f.symbol];
     const toT = f.target && price ? f.target / price - 1 : null;
     return `<div class="pcard"><div class="pc1"><a href="#${esc(f.symbol)}" class="sym" data-an="${esc(f.symbol)}">${esc(f.symbol)}</a><span class="pcn">${esc(it.profile?.name || "")}</span><b>${money(price)}</b></div>
-      <div class="pc3"><div><span>Hoy</span><b class="${cls(q.chg)}">${pct(q.chg,2,true)}</b></div><div><span>Margen DCF</span><b class="${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${pct(mos,0)}</b></div><div><span>Etiqueta</span><b>${labChip(LAB[f.symbol])}</b></div></div>
+      <div class="pc3"><div><span>Hoy</span><b class="${cls(q.chg)}">${pct(q.chg,2,true)}</b></div><div><span>Margen DCF</span><b class="${mos==null?"mut":mos>=0.25?"up":mos>=-0.1?"amb":"down"}">${pct(mos,0)}</b></div><div><span>Lectura QX</span><b>${labChip(LAB[f.symbol])}</b></div></div>
       <div class="pc4"><span>${f.target ? `Tu precio ${money(f.target)}${toT!=null ? (price<=f.target ? " · ¡ya está ahí!" : " · falta " + pct(toT,1,true)) : ""}` : "Sin precio objetivo"}${f.note ? " · " + esc(f.note) : ""}</span><span><button class="x" data-del="${f.id}" title="Quitar" aria-label="Quitar ${esc(f.symbol)}">✕</button></span></div></div>`;
   }).join("");
-  $("favT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th>Precio</th><th>Hoy</th><th>1 año</th><th title="Dónde está en su rango de 52 semanas (0% = mínimo, 100% = máximo)">Rango 52s</th><th>P/U</th><th>Beta</th><th>Div.</th><th>Margen DCF</th><th title="Etiqueta QX con regla fija, ajustada a tu perfil">Etiqueta</th><th title="Precio al que te gustaría comprar">Tu precio</th><th class="l">Nota</th><th></th></tr>${rows}</table>`
+  $("favT").innerHTML = `<div class="pcards">${cards}</div><table class="wide"><tr><th>Símbolo</th><th>Precio</th><th>Hoy</th><th>1 año</th><th title="Dónde está en su rango de 52 semanas (0% = mínimo, 100% = máximo)">Rango 52s</th><th>P/U</th><th>Beta</th><th>Div.</th><th>Margen DCF</th><th title="Lectura QX: calidad y precio con reglas fijas, igual para todos">Lectura QX</th><th title="Precio al que te gustaría comprar">Tu precio</th><th class="l">Nota</th><th></th></tr>${rows}</table>`
     + (FB?.errors?.length ? `<p class="note">Algunos datos no llegaron (límite de consultas); toca Favoritos de nuevo en un minuto. ${esc(FB.errors.join("; "))}</p>` : "");
   $("favAt").textContent = FB ? "Precios " + new Date(FB.at).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}) : "";
   for (const b of $("favT").querySelectorAll("[data-del]")) b.onclick = async () => {

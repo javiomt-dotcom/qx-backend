@@ -11,6 +11,12 @@
   const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
   const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const cagr = (a, b, n) => (a > 0 && b > 0 && n > 0 ? Math.pow(b / a, 1 / n) - 1 : null);
+  // Inversión (capex) de un año. Si la empresa reporta capex en otros años pero ese año falta, es «sin dato» (null),
+  // nunca cero: un cero inventado infla el flujo libre (Nvidia no tiene capex en la SEC de 2012 a 2020).
+  const capexOf = (S, y) => { const c = S.capex || {}; const v = num(c[y]); return v != null ? v : Object.keys(c).length ? null : 0; };
+  const fcfOf = (S, y) => { const o = num((S.ocf || {})[y]), c = capexOf(S, y); return o != null && c != null ? o - c : null; };
+  // Tasa de impuestos efectiva de un año (0 a 35%), 21% si no hay dato
+  const taxOf = (S, y) => { const t = num((S.tax || {})[y]), pt = num((S.pretax || {})[y]); return t != null && pt > 0 ? clip(t / pt, 0, 0.35) : 0.21; };
 
   // Acciones diluidas: la SEC no ajusta por splits; si un año brinca x2 o más (o cae a la mitad) se toma como split.
   function normSplits(sh) {
@@ -63,25 +69,30 @@
   }
 
   // Estadísticas de riesgo de una serie de rendimientos diarios r contra el mercado m (mismas fechas). rf anual.
-  function riskStats(r, m, rf) {
+  // rfArr (opcional): tasa anual de cada día, misma longitud que r. Sin ella se usa rf para todo el periodo, lo que
+  // castiga los Sharpe de años con tasa cero (2016–2021) si rf es la tasa de hoy.
+  function riskStats(r, m, rf, rfArr) {
     rf = num(rf) ?? 0.04;
     const n = r.length;
     if (n < 40) return null;
-    const rfd = Math.pow(1 + rf, 1 / 252) - 1;
+    const useArr = Array.isArray(rfArr) && rfArr.length === n;
+    const rfdOf = (i) => Math.pow(1 + (useArr ? rfArr[i] : rf), 1 / 252) - 1;
+    const rfd = rfdOf(n - 1);
     const eq = [1]; for (const x of r) eq.push(eq[eq.length - 1] * (1 + x));
     const yrs = n / 252, total = eq[eq.length - 1] - 1;
     const ann = Math.pow(1 + total, 1 / yrs) - 1;
     const sd = std(r), vol = sd * Math.sqrt(252);
-    const ex = r.map((x) => x - rfd);
+    const ex = r.map((x, i) => x - rfdOf(i));
     const sharpe = vol ? (mean(ex) * 252) / vol : null;
     const down = Math.sqrt(mean(ex.map((x) => Math.min(0, x) ** 2))) * Math.sqrt(252);
     const sortino = down ? (mean(ex) * 252) / down : null;
     const mdd = maxDrawdown(eq);
     const sorted = [...r].sort((a, b) => a - b), var95 = sorted[Math.floor(0.05 * n)];
-    const out = { n, years: yrs, total, ann, vol, sharpe, sortino, maxDD: mdd, calmar: mdd < 0 ? ann / -mdd : null, var95 };
+    const rfAvg = useArr ? mean(rfArr) : rf;
+    const out = { n, years: yrs, total, ann, vol, rfAvg, sharpe, sortino, maxDD: mdd, calmar: mdd < 0 ? ann / -mdd : null, var95 };
     if (m && m.length === n) {
       const vm = cov(m, m), beta = vm ? cov(r, m) / vm : null;
-      const exm = m.map((x) => x - rfd);
+      const exm = m.map((x, i) => x - rfdOf(i));
       const alpha = beta != null ? (mean(ex) - beta * mean(exm)) * 252 : null;
       const c = corr(r, m);
       const diff = r.map((x, i) => x - m[i]), te = std(diff) * Math.sqrt(252);
@@ -95,8 +106,30 @@
     return out;
   }
 
+  // Tasa libre de riesgo anual para cada fecha, con la serie mensual {"AAAA-MM": tasa} (T-bill 3 meses de FRED).
+  function rfSeries(t, rfm, fallback) {
+    const keys = rfm ? Object.keys(rfm).filter((k) => num(rfm[k]) != null).sort() : [];
+    if (!keys.length) return null;
+    let j = -1;
+    return t.map((d) => { const mk = String(d).slice(0, 7); while (j + 1 < keys.length && keys[j + 1] <= mk) j++; return j >= 0 ? rfm[keys[j]] : (num(fallback) ?? rfm[keys[0]]); });
+  }
+  // Tasa interna de retorno anual (TIR / XIRR) de flujos [{d: "AAAA-MM-DD", v}] (negativo = lo que metiste).
+  function xirr(flows) {
+    const fl = (flows || []).filter((x) => x && num(x.v) != null && x.d).sort((a, b) => (a.d < b.d ? -1 : 1));
+    if (fl.length < 2 || !fl.some((x) => x.v < 0) || !fl.some((x) => x.v > 0)) return null;
+    const t0 = Date.parse(fl[0].d), yrs = fl.map((x) => (Date.parse(x.d) - t0) / (365.25 * 864e5));
+    if (yrs[yrs.length - 1] < 1 / 365) return null;
+    const npv = (r) => fl.reduce((s, x, i) => s + x.v / Math.pow(1 + r, yrs[i]), 0);
+    let lo = -0.9999, hi = 10, flo = npv(lo), fhi = npv(hi);
+    if (!(flo * fhi < 0)) return null;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2, fm = npv(mid); if ((fm > 0) === (flo > 0)) { lo = mid; flo = fm; } else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  // Retención de EE. UU. a dividendos de un residente en México: 10% con el formato W-8BEN (tratado), 30% sin él.
+  const WITHHOLD = { w8: 0.10, none: 0.30 };
+
   // Riesgo de una acción contra SPY: beta 5 años mensual (la convención usual), beta 1 año diaria, volatilidad y rendimientos
-  function stockRisk(px, spy, rf) {
+  function stockRisk(px, spy, rf, rfm) {
     if (!px || !spy || !px.t || px.t.length < 60) return null;
     const al = align(px, spy);
     const out = {};
@@ -112,8 +145,9 @@
       if (span >= y * 0.97) { out["r" + y] = a.c[a.c.length - 1] / a.c[0] - 1; out["spy" + y] = b.c[b.c.length - 1] / b.c[0] - 1; }
     }
     const a3 = sliceYears({ t: al.t, c: al.a }, 3), b3 = sliceYears({ t: al.t, c: al.b }, 3);
-    out.s3 = riskStats(returns(a3.c), returns(b3.c), rf);
-    out.spyS3 = riskStats(returns(b3.c), returns(b3.c), rf);
+    const rf3 = rfSeries(a3.t.slice(1), rfm, rf);
+    out.s3 = riskStats(returns(a3.c), returns(b3.c), rf, rf3);
+    out.spyS3 = riskStats(returns(b3.c), returns(b3.c), rf, rf3);
     out.maxDD5 = maxDrawdown(al.a);
     const c = px.c, last = c[c.length - 1];
     if (c.length >= 200) out.vsMA200 = last / mean(c.slice(-200)) - 1;
@@ -122,6 +156,7 @@
 
   // ---------- fundamentales ----------
   const FIN = /bank|insurance|financial|capital markets|reit|real estate/i;
+  const BAL_TXT = { cash: "Efectivo", sti: "Inversiones de corto plazo", ltd: "Deuda de largo plazo", std: "Deuda de corto plazo" };
   function isFinancial(sector) { return FIN.test(String(sector || "")); }
 
   function fundamentals(sec, price, metric, sector) {
@@ -137,16 +172,29 @@
     const mcap = price && shares ? price * shares : (metric.marketCapitalization ? metric.marketCapitalization * 1e6 : null);
     out.mcap = mcap;
     const g = (k) => val(S[k], fy);
-    const cash = (g("cash") || 0) + (g("sti") || 0);
-    const debt = (g("ltd") || 0) + (g("std") || 0);
+    // Saldo del balance: el del último 10-K; si falta ese año pero la empresa lo reportó hasta 2 años antes, se usa
+    // ese (con nota) en vez de cero. Sin serie = la empresa no reporta ese renglón (cero).
+    const bal = (k) => {
+      const v = g(k); if (v != null) return v;
+      const ys = years(S[k]).filter((y) => y < fy && Number(fy) - Number(y) <= 2);
+      if (!ys.length) return 0;
+      const y = ys[ys.length - 1];
+      const note = `${BAL_TXT[k] || k}: falta en el 10-K de ${fy}; se usa el de ${y}`;
+      if (!out.notes.includes(note)) out.notes.push(note);
+      return S[k][y];
+    };
+    out.bal = bal;
+    const cash = bal("cash") + bal("sti");
+    const debt = bal("ltd") + bal("std");
     out.cash = cash; out.debt = debt; out.netDebt = debt - cash;
     out.ev = mcap != null ? mcap + debt - cash : null;
-    const rev = g("rev"), ni = g("ni"), ebit = g("ebit"), da = g("da"), ocf = g("ocf"), capex = g("capex") || 0;
-    const fcf = ocf != null ? ocf - capex : null;
+    const rev = g("rev"), ni = g("ni"), ebit = g("ebit"), da = g("da"), ocf = g("ocf"), capex = capexOf(S, fy);
+    const fcf = fcfOf(S, fy);
     const ebitda = ebit != null ? ebit + (da || 0) : null;
     Object.assign(out, { rev, ni, ebit, ebitda, fcf, ocf, capex });
     // tasa de impuestos efectiva (0 a 35%), 21% si no hay dato
-    const taxR = g("tax") != null && g("pretax") > 0 ? clip(g("tax") / g("pretax"), 0, 0.35) : 0.21;
+    const taxR = taxOf(S, fy);
+    out.taxR = taxR;
     const eq = g("eq");
     const invested = (eq || 0) + debt - cash;
     out.roic = ebit != null && invested > 0 ? (ebit * (1 - taxR)) / invested : null;
@@ -171,7 +219,11 @@
     out.divYield = pct(metric.dividendYieldIndicatedAnnual) ?? (mcap && g("div") ? g("div") / mcap : null);
     out.payout = pct(metric.payoutRatioTTM) ?? (ni > 0 && g("div") ? g("div") / ni : null);
     out.buybackYield = mcap && g("buyback") ? g("buyback") / mcap : null;
-    out.shYield = (out.divYield || 0) + (out.buybackYield || 0);
+    // Recompras NETAS: cuánto bajaron las acciones diluidas en el año (las recompras que sólo tapan la emisión
+    // por pagos en acciones no le devuelven nada al accionista). Positivo = hay menos acciones.
+    const shPrev = val(sh, String(Number(fy) - 1)), shFy = val(sh, fy);
+    out.netBuyback = shPrev > 0 && shFy > 0 ? shPrev / shFy - 1 : null;
+    out.shYield = (out.divYield || 0) + (out.netBuyback != null ? out.netBuyback : out.buybackYield || 0);
     // deuda y liquidez
     out.de = eq > 0 ? debt / eq : null;
     out.ndEbitda = ebitda > 0 ? out.netDebt / ebitda : null;
@@ -184,7 +236,7 @@
     out.rev3 = growth(S.rev, 3); out.rev5 = growth(S.rev, 5); out.rev10 = growth(S.rev, Math.min(10, ry.length - 1));
     const eps = {}; for (const y of years(S.ni)) if (sh[y] > 0) eps[y] = S.ni[y] / sh[y];
     out.eps5 = growth(eps, 5);
-    const fcfS = {}; for (const y of years(S.ocf)) fcfS[y] = S.ocf[y] - ((S.capex || {})[y] || 0);
+    const fcfS = {}; for (const y of years(S.ocf)) { const v = fcfOf(S, y); if (v != null) fcfS[y] = v; }
     out.fcf5 = growth(fcfS, 5);
     const shy = years(sh);
     out.shChg5 = shy.length >= 6 ? sh[shy[shy.length - 1]] / sh[shy[shy.length - 6]] - 1 : null;
@@ -192,8 +244,8 @@
     const allY = years(S.rev).length ? years(S.rev) : years(S.ni);
     out.years = allY.slice(-10);
     for (const y of out.years) {
-      const r = val(S.rev, y), n = val(S.ni, y), o = val(S.ocf, y), c = val(S.capex, y) || 0, e = val(S.eq, y);
-      out.rows[y] = { rev: r, ni: n, fcf: o != null ? o - c : null, netM: r && n != null ? n / r : null, roe: e > 0 && n != null ? n / e : null, sh: val(sh, y) };
+      const r = val(S.rev, y), n = val(S.ni, y), e = val(S.eq, y);
+      out.rows[y] = { rev: r, ni: n, fcf: fcfOf(S, y), netM: r && n != null ? n / r : null, roe: e > 0 && n != null ? n / e : null, sh: val(sh, y) };
     }
     out.fcfSeries = fcfS;
     out.sbc = g("sbc");
@@ -247,16 +299,24 @@
     return { score: items.filter((x) => x.ok).length, of: items.length, items, fy: y };
   }
 
-  // Altman Z (versión original, para empresas no financieras)
-  function altman(sec, mcap) {
+  // Altman Z. La versión original (1968) se hizo con manufactureras y castiga a empresas con pocos activos físicos;
+  // para el resto (software, servicios, comercio, salud...) se usa Z'' (Altman 1995, no manufactureras), sin ventas/activos.
+  const MANUF = /manufactur|machinery|chemical|metal|steel|mining|auto|aerospace|defense|electrical equipment|building products|paper|forest|packaging|textile|semiconductor|electronic equipment|industrial conglomerate/i;
+  function altman(sec, mcap, industry) {
     const S = (sec && sec.series) || {};
     const y = lastY(S.assets); if (!y || !mcap) return null;
     const v = (k) => val(S[k], y);
     const ta = v("assets"), tl = v("liab") ?? (ta != null && v("eq") != null ? ta - v("eq") : null);
-    if (!(ta > 0) || !(tl > 0) || v("rev") == null || v("ebit") == null) return null;
-    const wc = (v("ca") ?? 0) - (v("cl") ?? 0);
-    const z = 1.2 * (wc / ta) + 1.4 * ((v("re") ?? 0) / ta) + 3.3 * (v("ebit") / ta) + 0.6 * (mcap / tl) + 1.0 * (v("rev") / ta);
-    return { z, zone: z > 2.99 ? "segura" : z >= 1.81 ? "gris" : "peligro", fy: y };
+    if (!(ta > 0) || !(tl > 0) || v("ebit") == null) return null;
+    const wc = (v("ca") ?? 0) - (v("cl") ?? 0), re = v("re") ?? 0;
+    if (MANUF.test(String(industry || "")) || industry == null) {
+      if (v("rev") == null) return null;
+      const z = 1.2 * (wc / ta) + 1.4 * (re / ta) + 3.3 * (v("ebit") / ta) + 0.6 * (mcap / tl) + 1.0 * (v("rev") / ta);
+      return { z, zone: z > 2.99 ? "segura" : z >= 1.81 ? "gris" : "peligro", fy: y, model: "Z", safe: 2.99, danger: 1.81 };
+    }
+    const eq = v("eq") ?? ta - tl;
+    const z = 6.56 * (wc / ta) + 3.26 * (re / ta) + 6.72 * (v("ebit") / ta) + 1.05 * (eq / tl);
+    return { z, zone: z > 2.6 ? "segura" : z >= 1.1 ? "gris" : "peligro", fy: y, model: "Z''", safe: 2.6, danger: 1.1 };
   }
 
   // Las 6 reglas del backtest Buffett (PR #7), con la versión más reciente de los 10-K
@@ -276,7 +336,7 @@
     const lastNi = val(S.ni, lastY(S.ni)), ltdY = lastY(S.ltd), ltd = ltdY ? S.ltd[ltdY] : 0;
     res.push({ name: "Deuda de largo plazo de 3 veces la utilidad anual o menos", ok: lastNi != null ? lastNi > 0 && ltd <= 3 * lastNi : null,
                detail: lastNi > 0 ? `${(ltd / lastNi).toFixed(1)} veces` : "utilidad negativa" });
-    const oe = niY.filter((y) => S.ocf && S.ocf[y] != null).map((y) => S.ocf[y] - ((S.capex || {})[y] || 0));
+    const oe = niY.map((y) => fcfOf(S, y)).filter((x) => x != null);
     res.push({ name: "Ganancias del dueño (flujo operativo − inversión) positivas en 80% de los años y en el último", ok: oe.length >= 5 ? oe.filter((x) => x > 0).length / oe.length >= 0.8 && oe[oe.length - 1] > 0 : null,
                detail: oe.length ? `${oe.filter((x) => x > 0).length} de ${oe.length} años` : "sin datos" });
     const sh = normSplits(S.sh || {}), sy = years(sh).slice(-6);
@@ -313,38 +373,73 @@
   // Flujo libre = ventas × margen de flujo libre (flujo operativo − inversión). Años 1–5 crecen a g; años 6–10 el crecimiento
   // baja en línea recta hasta el perpetuo gt; luego valor terminal de Gordon. Todo se trae a hoy con la tasa r y se resta la deuda neta.
   const ERP = 0.045;   // prima de riesgo del mercado
-  function discountRate(rf10, beta) {
-    const b = num(beta);
-    if (b == null) return { r: 0.10, how: "10% (sin beta)" };
-    const adj = 0.67 * b + 0.33;     // beta ajustada (Blume): las betas extremas tienden a regresar a 1
-    const raw = (num(rf10) ?? 0.045) + adj * ERP;
-    return { r: clip(raw, 0.08, 0.12), raw, adj, how: `bono 10 años ${(100 * (num(rf10) ?? 0.045)).toFixed(1)}% + beta ajustada ${adj.toFixed(2)} × ${(ERP * 100).toFixed(1)}%` };
+  function discountRate(rf10, beta, cap) {
+    const b = num(beta), rf = num(rf10) ?? 0.045;
+    let ke, adj = null, raw = null, how;
+    if (b == null) { ke = 0.10; how = "acciones 10% (sin beta)"; }
+    else {
+      adj = 0.67 * b + 0.33;     // beta ajustada (Blume): las betas extremas tienden a regresar a 1
+      raw = rf + adj * ERP;
+      ke = clip(raw, 0.08, 0.12);
+      how = `acciones: bono 10 años ${(100 * rf).toFixed(1)}% + beta ajustada ${adj.toFixed(2)} × ${(ERP * 100).toFixed(1)}%`;
+    }
+    // Costo promedio del capital (WACC): pesa las acciones a valor de mercado y la deuda con su tasa después de impuestos
+    const E = cap && num(cap.mcap), D = cap && num(cap.debt);
+    if (E > 0 && D > 0) {
+      const t = num(cap.tax) ?? 0.21;
+      const kd = clip(num(cap.interest) > 0 ? cap.interest / D : rf + 0.015, rf, rf + 0.04);
+      const wE = E / (E + D), wacc = wE * ke + (1 - wE) * kd * (1 - t);
+      const r = clip(wacc, 0.06, 0.12);
+      return { r, raw: wacc, ke, wacc, wE, adj, how: `${how}; deuda ${(100 * kd).toFixed(1)}% antes de impuestos; ${(100 * wE).toFixed(0)}% acciones / ${(100 * (1 - wE)).toFixed(0)}% deuda` };
+    }
+    return { r: ke, raw, ke, wacc: ke, wE: 1, adj, how };
   }
+  // Flujo libre de la EMPRESA (antes de intereses): flujo operativo + intereses × (1 − impuestos) − inversión − pagos en acciones.
+  // Se descuenta con el costo promedio del capital (WACC) y al final se resta la deuda neta. Antes se descontaba el flujo
+  // después de intereses con el costo de las acciones y además se restaba la deuda: la deuda contaba dos veces.
+  // El margen es la mediana de hasta 7 años + 12 meses (no 3): una ola de inversión de 1–2 años no define el futuro.
   function dcfDefaults(sec, f, opts) {
     opts = opts || {};
     const S = (sec && sec.series) || {}, T = (sec && sec.ttm) || null;
-    const ys = years(S.ocf).filter((y) => S.rev && S.rev[y] > 0).slice(-3);
-    // Flujo libre = flujo operativo − inversión − pagos a empleados en acciones (SBC). El SBC es un gasto real
-    // (diluye al accionista) que el flujo operativo suma de vuelta; sin restarlo el DCF infla a las tecnológicas.
+    const ys = years(S.ocf).filter((y) => S.rev && S.rev[y] > 0 && fcfOf(S, y) != null).slice(-7);
+    // SBC: gasto real (diluye) que el flujo operativo suma de vuelta; sin restarlo el DCF infla a las tecnológicas.
     const sbcOf = (y) => num((S.sbc || {})[y]) ?? 0;
     const hasSbc = !!(S.sbc && Object.keys(S.sbc).length);
-    const margins = ys.map((y) => (S.ocf[y] - ((S.capex || {})[y] || 0) - sbcOf(y)) / S.rev[y]);
-    const marginsGross = ys.map((y) => (S.ocf[y] - ((S.capex || {})[y] || 0)) / S.rev[y]);
-    const sbcPct = ys.map((y) => sbcOf(y) / S.rev[y]);
-    const marginFrom = ys.slice();
+    const intAT = (y) => (num((S.int || {})[y]) ?? 0) * (1 - taxOf(S, y));          // intereses después de impuestos
+    const margins = [], marginsGross = [], marginsMaint = [], nopatM = [], sbcPct = [], marginFrom = [];
+    for (const y of ys) {
+      const rv = S.rev[y], fcf = fcfOf(S, y), da = num((S.da || {})[y]), cap = capexOf(S, y);
+      margins.push((fcf + intAT(y) - sbcOf(y)) / rv);
+      marginsGross.push(fcf / rv);
+      // inversión de mantenimiento ≈ depreciación: lo que pasa de ahí se toma como inversión para crecer
+      if (da != null && cap != null) marginsMaint.push((S.ocf[y] + intAT(y) - Math.min(cap, da) - sbcOf(y)) / rv);
+      if (num((S.ebit || {})[y]) != null) nopatM.push((S.ebit[y] * (1 - taxOf(S, y))) / rv);
+      sbcPct.push(sbcOf(y) / rv);
+      marginFrom.push(y);
+    }
     let rev0 = lastV(S.rev), revFrom = lastY(S.rev) ? `año fiscal ${lastY(S.rev)}` : "";
     const ttm = T && T.rev && T.rev.v > 0 && T.rev.end > (T.rev.fyEnd || "") ? T : null;
+    const lastFy = lastY(S.rev);
+    const tax0 = lastFy ? taxOf(S, lastFy) : 0.21;
     if (ttm) {
       rev0 = ttm.rev.v; revFrom = `últimos 12 meses al ${ttm.rev.end}`;
-      if (ttm.ocf && ttm.ocf.end === ttm.rev.end) {
+      if (ttm.ocf && ttm.ocf.end === ttm.rev.end && ttm.capex && ttm.capex.end === ttm.rev.end) {
         const sb = hasSbc ? (ttm.sbc && ttm.sbc.end === ttm.rev.end ? ttm.sbc.v : (median(sbcPct) || 0) * ttm.rev.v) : 0;
-        const g0 = ttm.ocf.v - ((ttm.capex && ttm.capex.v) || 0);
-        margins.push((g0 - sb) / ttm.rev.v); marginsGross.push(g0 / ttm.rev.v); sbcPct.push(sb / ttm.rev.v); marginFrom.push("12m");
+        const intR = ys.length ? median(ys.map((y) => intAT(y) / S.rev[y])) : 0;           // intereses como % de ventas
+        const g0 = ttm.ocf.v - ttm.capex.v, it = (intR || 0) * ttm.rev.v;
+        margins.push((g0 + it - sb) / ttm.rev.v); marginsGross.push(g0 / ttm.rev.v); sbcPct.push(sb / ttm.rev.v); marginFrom.push("12m");
+        if (ttm.da && ttm.da.end === ttm.rev.end) marginsMaint.push((ttm.ocf.v + it - Math.min(ttm.capex.v, ttm.da.v) - sb) / ttm.rev.v);
       }
+      if (ttm.ebit && ttm.ebit.end === ttm.rev.end) nopatM.push((ttm.ebit.v * (1 - tax0)) / ttm.rev.v);
     }
     const margin = margins.length ? median(margins) : null;
     const marginNoSbc = marginsGross.length ? median(marginsGross) : null;
+    const marginMaint = marginsMaint.length ? median(marginsMaint) : null;
+    const nopatMargin = nopatM.length ? median(nopatM) : null;
     const sbcShare = hasSbc && sbcPct.length ? median(sbcPct) : null;   // SBC como % de las ventas
+    // ¿Está en una ola de inversión? capex del último año contra su depreciación
+    const capL = lastFy ? capexOf(S, lastFy) : null, daL = lastFy ? num((S.da || {})[lastFy]) : null;
+    const capexToDa = capL != null && daL > 0 ? capL / daL : null;
     const ry = years(S.rev), gr = (n) => (ry.length > n && S.rev[ry[ry.length - 1 - n]] > 0 && S.rev[ry[ry.length - 1]] > 0 ? cagr(S.rev[ry[ry.length - 1 - n]], S.rev[ry[ry.length - 1]], n) : null);
     const g3 = gr(3), g5 = gr(5);
     let hist = [g3, g5].filter((x) => x != null), gYears = hist.length ? null : Math.min(ry.length - 1, 2);
@@ -352,25 +447,29 @@
     const gRaw = hist.length ? mean(hist) : 0;
     // el crecimiento alto no dura: arriba de 6% sólo se toma 40% del exceso (NVDA 83% → 25% tope; INOD 41% → 20%)
     const gAdj = gRaw <= 0.06 ? gRaw : 0.06 + 0.4 * (gRaw - 0.06);
-    const dr = discountRate(opts.rf10, opts.beta);
     // deuda neta con el balance más reciente (10-Q) cuando está al día
     let netDebt = f ? f.netDebt : 0, ndFrom = "último 10-K";
+    const lastBal = (k) => (f && f.bal ? f.bal(k) : val(S[k] || {}, f && f.fy) ?? 0);
     if (ttm && f) {
       const fresh = (k) => (ttm[k] && Math.abs(Date.parse(ttm[k].end) - Date.parse(ttm.end)) < 100 * 864e5 ? ttm[k].v : null);
-      const pick = (k) => fresh(k) ?? val(S[k] || {}, f.fy) ?? 0;   // un saldo viejo (de hace años) no cuenta
+      const pick = (k) => fresh(k) ?? lastBal(k);   // un saldo viejo del 10-Q no cuenta; si falta, el del último 10-K
       if (["cash", "ltd", "std", "sti"].some((k) => fresh(k) != null)) {
         netDebt = pick("ltd") + pick("std") - pick("cash") - pick("sti"); ndFrom = `balance al ${ttm.end}`;
       }
     }
-    return { rev0, revFrom, margin, marginNoSbc, sbcShare, hasSbc, marginFrom, g: clip(gAdj, 0, 0.25), gRaw, g3, g5, gYears, r: dr.r, rHow: dr.how, rRaw: dr.raw,
+    const dr = discountRate(opts.rf10, opts.beta, f && { mcap: f.mcap, debt: f.debt, interest: lastFy ? num((S.int || {})[lastFy]) : null, tax: tax0 });
+    // ROIC para la segunda opinión (cuánto hay que reinvertir para crecer): mediana de 5 años, entre 8% y 100%
+    const pr = profitability(sec), roic = pr.roicMed != null ? clip(pr.roicMed, 0.08, 1) : null;
+    return { rev0, revFrom, margin, marginNoSbc, marginMaint, nopatMargin, roic, capexToDa, sbcShare, hasSbc, marginFrom, g: clip(gAdj, 0, 0.25), gRaw, g3, g5, gYears,
+             r: dr.r, rHow: dr.how, rRaw: dr.raw, ke: dr.ke, wacc: dr.wacc, wE: dr.wE,
              gt: 0.03, years: 10, stage1: 5, netDebt, ndFrom, shares: f ? f.shares : null };
   }
   // Método conservador del backtest Buffett (PR #7): flujo libre promedio de 3 años, crecimiento de ventas 0–8%, 10%, 3%.
   // Se queda como referencia y para la regla 6 de Buffett, que es la que se probó en el backtest.
   function dcfConservative(sec, f) {
     const S = (sec && sec.series) || {};
-    const ys = years(S.ocf).slice(-3);
-    const oe = ys.map((y) => S.ocf[y] - ((S.capex || {})[y] || 0));
+    const ys = years(S.ocf).filter((y) => fcfOf(S, y) != null).slice(-3);
+    const oe = ys.map((y) => fcfOf(S, y));
     const ry = years(S.rev).slice(-6);
     let g = 0;
     if (ry.length >= 4 && S.rev[ry[0]] > 0 && S.rev[ry[ry.length - 1]] > 0) g = cagr(S.rev[ry[0]], S.rev[ry[ry.length - 1]], ry.length - 1);
@@ -393,6 +492,24 @@
     const equity = pv + tv - (p.netDebt || 0);
     return { pv, tv, equity, base, rows, perShare: p.shares ? equity / p.shares : null, tvShare: pv + tv ? tv / (pv + tv) : null };
   }
+  // Segunda opinión: utilidad operativa después de impuestos (NOPAT) menos lo que hay que reinvertir para crecer.
+  // Reinversión = crecimiento / ROIC (una empresa con ROIC de 25% que crece 10% reinvierte 40% de su NOPAT).
+  // No depende de la inversión de un año en particular, por eso sirve cuando el capex está en una ola.
+  function dcfEbit(p) {
+    if (!(p.rev0 > 0) || !(p.nopatMargin > 0) || !(p.roic > 0) || !(p.r > p.gt)) return null;
+    const n = p.years || 10, n1 = p.stage1 != null ? Math.min(p.stage1, n) : n;
+    let pv = 0, rev = p.rev0;
+    const rows = [];
+    for (let t = 1; t <= n; t++) {
+      const g = t <= n1 ? p.g : p.g + ((p.gt - p.g) * (t - n1)) / (n - n1);
+      rev *= 1 + g;
+      const nopat = rev * p.nopatMargin, cf = nopat * (1 - Math.min(0.95, Math.max(0, g) / p.roic)), d = cf / Math.pow(1 + p.r, t);
+      pv += d; rows.push({ t, g, rev, nopat, fcf: cf, pv: d });
+    }
+    const tv = (rev * (1 + p.gt) * p.nopatMargin * (1 - p.gt / p.roic)) / (p.r - p.gt) / Math.pow(1 + p.r, n);
+    const equity = pv + tv - (p.netDebt || 0);
+    return { pv, tv, equity, rows, perShare: p.shares ? equity / p.shares : null, tvShare: pv + tv ? tv / (pv + tv) : null };
+  }
   // Tres escenarios alrededor de los supuestos actuales
   function dcfScenarios(p) {
     const m = (k) => (p.margin != null ? { margin: p.margin * k } : { base: p.base * k });
@@ -400,6 +517,8 @@
       bear: dcfValue({ ...p, ...m(0.85), g: p.g * 0.5, r: p.r + 0.01 }),
       base: dcfValue(p),
       bull: dcfValue({ ...p, ...m(1.1), g: Math.min(p.g * 1.5, p.g + 0.15), r: Math.max(p.gt + 0.02, p.r - 0.01) }),
+      maint: p.marginMaint != null && p.margin != null ? dcfValue({ ...p, margin: p.marginMaint }) : null,   // si la inversión extra es para crecer
+      ebit: dcfEbit(p),
     };
   }
   function dcfGrid(p, price) {
@@ -474,11 +593,14 @@
 
   // Rendimientos diarios del portafolio con los pesos de hoy (como si lo hubieras tenido todo el periodo).
   // Si una acción todavía no cotizaba un día, ese día se reparte entre las que sí.
-  function portfolioSeries(series, weights) {
+  // El efectivo (CETES / T-bills) gana la tasa libre de riesgo de cada mes (opts.rfm) o la de hoy (opts.rf).
+  function portfolioSeries(series, weights, opts) {
+    opts = opts || {};
     const spy = series.SPY; if (!spy || spy.t.length < 60) return null;
+    const rfAll = rfSeries(spy.t, opts.rfm, opts.rf), rf0 = num(opts.rf) ?? 0.04;
     const syms = Object.keys(weights).filter((s) => weights[s] > 0 && series[s] && series[s].t.length > 1);
     const maps = Object.fromEntries(syms.map((s) => [s, new Map(series[s].t.map((d, i) => [d, series[s].c[i]]))]));
-    const t = [], r = [], m = [];
+    const t = [], r = [], m = [], rfa = [];
     const cashW = weights.__cash || 0;
     for (let i = 1; i < spy.t.length; i++) {
       const d0 = spy.t[i - 1], d1 = spy.t[i];
@@ -488,10 +610,10 @@
         if (a > 0 && b > 0) { wsum += weights[s]; acc += weights[s] * (b / a - 1); }
       }
       if (wsum <= 0) continue;
-      const inv = 1 - cashW;
-      t.push(d1); r.push((acc / wsum) * inv); m.push(spy.c[i] / spy.c[i - 1] - 1);
+      const inv = 1 - cashW, rfy = rfAll ? rfAll[i] : rf0;
+      t.push(d1); r.push((acc / wsum) * inv + cashW * (Math.pow(1 + rfy, 1 / 252) - 1)); m.push(spy.c[i] / spy.c[i - 1] - 1); rfa.push(rfy);
     }
-    return { t, r, m, syms };
+    return { t, r, m, syms, rf: rfa, rfMonthly: !!rfAll };
   }
 
   // Aporte de cada posición al riesgo total: w_i * (Σw)_i / σ²
@@ -601,7 +723,7 @@
     const eps = {}; for (const y of years(S.ni)) if (sh[y] > 0) eps[y] = S.ni[y] / sh[y];
     for (const y of ys) {
       const m = mc[y], ni = val(S.ni, y), rev = val(S.rev, y), eq = val(S.eq, y);
-      const ocf = val(S.ocf, y), fcf = ocf != null ? ocf - (val(S.capex, y) || 0) : null;
+      const fcf = fcfOf(S, y);
       const ebit = val(S.ebit, y), ebitda = ebit != null ? ebit + (val(S.da, y) || 0) : null;
       const ev = m + (val(S.ltd, y) || 0) + (val(S.std, y) || 0) - (val(S.cash, y) || 0) - (val(S.sti, y) || 0);
       out.years.push(y);
@@ -639,51 +761,32 @@
     return { n: v.length, cur, med, lo, hi, ratio, verdict: ratio < 0.85 ? "bajo" : ratio > 1.15 ? "alto" : "normal" };
   }
 
-  // ---------- Etiqueta Comprar / Mantener / Vender (reglas fijadas el 2026-12-05, ANTES de ver resultados) ----------
-  // Base (igual para todos, la que se probó en research_labels.py):
-  //   Comprar  = pasa las 5 reglas de calidad Buffett y vale en bolsa 75% o menos de su valor conservador.
-  //   Vender   = pasa 2 reglas o menos, o vale en bolsa 2 veces o más su valor conservador.
-  //   Mantener = lo demás.
-  // Ajuste por perfil (lo pidió Javier; reglas fijas, se muestran en la página):
-  //   1. Comprar baja a Mantener si la beta pasa el tope del perfil (rango de beta del perfil + 0.2).
-  //   2. Perfiles conservador y moderado conservador: Mantener sube a Vender si pasa 3 reglas o menos
-  //      o si su Altman Z está en zona de peligro.
-  const LABEL_TXT = { C: "Comprar", M: "Mantener", V: "Vender" };
-  function tradeLabel(sec, f, opts) {
-    opts = opts || {};
+  // ---------- Lectura QX: calidad y precio, igual para todos (cambió el 2026-12-22) ----------
+  // Antes era Comprar / Mantener / Vender ajustada al perfil. La auditoría del 22-dic mostró que «Vender» salía para
+  // 2 de cada 3 acciones (Apple, Microsoft y Nvidia incluidas) sin ventaja medida (t −0.37), y que ajustarla al perfil
+  // la vuelve una recomendación personalizada. Ahora describe dos cosas medibles, sin verbo de acción:
+  //   Calidad: alta = pasa las 5 reglas Buffett; media = 3 o 4; baja = 2 o menos.
+  //   Precio contra su valor conservador: con descuento = vale en bolsa 75% o menos; exigente = 2 veces o más;
+  //   razonable = en medio. Sin valor conservador (flujo del dueño negativo) no se califica el precio.
+  const Q_TXT = { alta: "Calidad alta", media: "Calidad media", baja: "Calidad baja" };
+  const P_TXT = { descuento: "con descuento", razonable: "precio razonable", exigente: "precio exigente" };
+  function reading(sec, f) {
     if (!f || f.financial || !(f.mcap > 0)) return null;
     const cv = dcfValue(dcfConservative(sec, f));
     const b = buffett(sec, f.mcap, cv && cv.equity);
     const q = b.items.slice(0, 5).filter((x) => x.ok === true).length;
     const ratio = cv && cv.equity > 0 ? f.mcap / cv.equity : null;
-    const why = [];
-    let base;
-    if (q === 5 && ratio != null && ratio <= 0.75) { base = "C"; why.push(`pasa las 5 reglas de calidad y vale en bolsa ${(ratio * 100).toFixed(0)}% de su valor conservador (margen de seguridad de 25% o más)`); }
-    else if (q <= 2 || (ratio != null && ratio >= 2)) {
-      base = "V";
-      if (q <= 2) why.push(`pasa sólo ${q} de 5 reglas de calidad`);
-      if (ratio != null && ratio >= 2) why.push(`vale en bolsa ${ratio.toFixed(1)} veces su valor conservador`);
-    } else {
-      base = "M";
-      why.push(`pasa ${q} de 5 reglas de calidad` + (ratio == null ? " y no se puede calcular su valor conservador (flujo del dueño negativo)" : ` y vale en bolsa ${ratio.toFixed(1)} veces su valor conservador`) + (q === 5 ? "; le falta margen de seguridad para Comprar" : ""));
-    }
-    let label = base;
-    const adj = [];
-    const P = opts.profile && PROFILES[opts.profile];
-    const beta = num(opts.beta);
-    if (P) {
-      const maxB = P.beta[1] + 0.2;
-      if (label === "C" && beta != null && beta > maxB) { label = "M"; adj.push(`beta ${beta.toFixed(2)}, más alta que el tope de tu perfil ${P.label} (${maxB.toFixed(2)})`); }
-      if (label === "M" && (opts.profile === "conservador" || opts.profile === "moderado_conservador")) {
-        if (q <= 3) { label = "V"; adj.push(`tu perfil ${P.label} pide 4 o más reglas de calidad`); }
-        else if (opts.altZone === "peligro") { label = "V"; adj.push(`Altman Z en zona de peligro, demasiado riesgo para tu perfil ${P.label}`); }
-      }
-    }
-    return { base, label, text: LABEL_TXT[label], baseText: LABEL_TXT[base], q, ratio, why, adj, changed: label !== base, profile: P ? P.label : null };
+    const quality = q === 5 ? "alta" : q >= 3 ? "media" : "baja";
+    const price = ratio == null ? null : ratio <= 0.75 ? "descuento" : ratio >= 2 ? "exigente" : "razonable";
+    const why = [`pasa ${q} de 5 reglas de calidad`,
+      ratio == null ? "no se puede calcular su valor conservador (flujo del dueño negativo)" : `vale en bolsa ${ratio.toFixed(1)} veces su valor conservador`];
+    const text = Q_TXT[quality] + (price ? " · " + P_TXT[price] : "");
+    return { q, quality, price, ratio, why, text, cls: quality === "alta" ? "C" : quality === "media" ? "M" : "V",
+             qText: Q_TXT[quality], pText: price ? P_TXT[price] : "precio sin calcular" };
   }
 
   const QX = { multiplesHistory, multipleStat, fiscalEnd, num, years, lastY, lastV, mean, median, std, cov, corr, cagr, clip, normSplits, returns, maxDrawdown, align, monthEnds, sliceYears,
-    riskStats, stockRisk, fundamentals, piotroski, altman, buffett, profitability, dcfDefaults, dcfConservative, dcfValue, dcfScenarios, dcfGrid, impliedGrowth, tradeLabel, LABEL_TXT, discountRate, capm, isFinancial,
+    riskStats, rfSeries, xirr, WITHHOLD, stockRisk, fundamentals, piotroski, altman, buffett, profitability, dcfDefaults, dcfConservative, dcfValue, dcfScenarios, dcfGrid, impliedGrowth, dcfEbit, reading, Q_TXT, P_TXT, discountRate, capm, isFinancial,
     etfClass, ETF_LABEL, broadSector, assetBucket, PROFILES, portfolioSeries, riskContrib, recommendations, fmtBig };
   if (typeof module !== "undefined" && module.exports) module.exports = QX; else root.QX = QX;
 })(typeof self !== "undefined" ? self : this);

@@ -392,7 +392,11 @@
   // Supuestos para «lo que te quedaría de verdad»: inflación de largo plazo en dólares e ISR aproximado sobre la ganancia al vender.
   // El ISR de un residente en México con broker extranjero depende de su caso (10% o tasa progresiva): confírmalo con un contador.
   const REAL = { inflation: 0.025, isr: 0.10 };
+  // Dividendo aproximado de cada clase de activo (para la retención de EE. UU. a residentes en México: 10% con W-8BEN,
+  // 30% sin él). Bonos y T-bills: la mayoría de sus pagos son «intereses calificados» exentos de retención; se dejan en 0.
+  const DIVY = { us: 0.013, usdiv: 0.035, usq: 0.013, uslv: 0.02, usgrowth: 0.006, ussmall: 0.015, intl: 0.03, em: 0.028, mx: 0.035, bond: 0, tips: 0, cash: 0, gold: 0 };
 
+  const num0 = (x) => (typeof x === "number" && isFinite(x) ? x : 0);
   function mulberry(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function gauss(rnd) { let u = 0, v = 0; while (u === 0) u = rnd(); while (v === 0) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   function cholesky(A) {
@@ -432,35 +436,61 @@
     const L = cholesky(C);
     // media mensual logarítmica para que el rendimiento anual esperado sea EXPECTED
     const fee = (s) => (opts.fees === false ? 0 : TER[s] ?? 0.002);
-    const mu = syms.map((s, i) => { const a = ASSET[s], e = (a === "cash" ? rf : EXPECTED[a] ?? 0.06) - fee(s); return Math.log(1 + e) / 12 - (sd[i] ** 2) / 2; });
+    const wh = num0(opts.withholding);                                   // retención a dividendos (0, 0.10 o 0.30)
+    const drag = (s) => wh * (DIVY[ASSET[s]] ?? 0.015);
+    const mu = syms.map((s, i) => { const a = ASSET[s], e = (a === "cash" ? rf : EXPECTED[a] ?? 0.06) - fee(s) - drag(s); return Math.log(1 + e) / 12 - (sd[i] ** 2) / 2; });
+    // Remuestreo de meses reales (bootstrap): toma meses completos de la historia (todos los ETFs juntos), así guarda
+    // las colas gordas y las correlaciones de las crisis, que la curva normal subestima. Se quita el promedio histórico
+    // de cada ETF y se pone el rendimiento esperado bajo de EXPECTED. Con menos de 36 meses comunes se usa la normal.
+    const joint = months.filter((m) => syms.every((s) => mp[s] && mp[s].get(m) != null));
+    const boot = opts.method !== "normal" && syms.every((s) => mp[s]) && joint.length >= 36;
+    let H = null;
+    if (boot) {
+      H = joint.map((m) => syms.map((s) => Math.log(1 + mp[s].get(m))));
+      const avg = syms.map((_, i) => H.reduce((a, row) => a + row[i], 0) / H.length);
+      H = H.map((row) => row.map((x, i) => x - avg[i]));
+    }
+    const varH = syms.map((_, i) => (H ? H.reduce((a, row) => a + row[i] ** 2, 0) / H.length : 0));
     const w = syms.map((s) => weights[s]);
     const rnd = mulberry(opts.seed || 42);
     const T = years * 12, finals = [], byYear = Array.from({ length: years + 1 }, () => []);
     let below = 0, lostHalf = 0;
     const contributed = init + add * T;
     const infl = opts.inflation ?? REAL.inflation, isr = opts.isr ?? REAL.isr, deflate = Math.pow(1 + infl, years);
+    // ISR: por casa de bolsa mexicana (SIC) es 10% sobre la ganancia actualizada por inflación (el costo se actualiza
+    // con el INPC); con broker extranjero se acumula a tu tasa (opts.isr) sobre la ganancia nominal en pesos.
+    const isrMode = opts.isrMode === "ext" ? "ext" : "sic";
+    let basisIdx = init * deflate;
+    for (let t = 1; t <= T; t++) basisIdx += add * Math.pow(1 + infl, (T - t) / 12);
+    const taxBase = isrMode === "sic" ? basisIdx : contributed;
     const nets = [];
+    let contribReal = init;                                            // cada aportación en dinero de hoy, según su fecha
+    for (let t = 1; t <= T; t++) contribReal += add / Math.pow(1 + infl, t / 12);
     for (let p = 0; p < N; p++) {
       let v = init, peak = 1, unit = 1, worst = 0;
       byYear[0].push(v);
       for (let t = 1; t <= T; t++) {
-        const z = syms.map(() => gauss(rnd));
         let r = 0;
-        for (let i = 0; i < n; i++) { let e = 0; for (let k = 0; k <= i; k++) e += L[i][k] * z[k]; r += w[i] * (Math.exp(mu[i] + sd[i] * e) - 1); }
+        if (boot) { const row = H[Math.floor(rnd() * H.length)]; for (let i = 0; i < n; i++) r += w[i] * (Math.exp(mu[i] + (sd[i] ** 2) / 2 - varH[i] / 2 + row[i]) - 1); }
+        else {
+          const z = syms.map(() => gauss(rnd));
+          for (let i = 0; i < n; i++) { let e = 0; for (let k = 0; k <= i; k++) e += L[i][k] * z[k]; r += w[i] * (Math.exp(mu[i] + sd[i] * e) - 1); }
+        }
         v = v * (1 + r) + add; unit *= 1 + r; peak = Math.max(peak, unit); worst = Math.min(worst, unit / peak - 1);
         if (t % 12 === 0) byYear[t / 12].push(v);
       }
       finals.push(v); if (v < contributed) below++; if (worst <= -0.3) lostHalf++;
-      nets.push((v - Math.max(0, v - contributed) * isr) / deflate);   // después de ISR y en dinero de hoy
+      nets.push((v - Math.max(0, v - taxBase) * isr) / deflate);   // después de ISR y en dinero de hoy
     }
     const pct = (arr, q) => { const b = [...arr].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
     const bands = byYear.map((a, y) => ({ y, p10: pct(a, 0.1), p50: pct(a, 0.5), p90: pct(a, 0.9) }));
     const expGross = syms.reduce((s, sym, i) => s + w[i] * (ASSET[sym] === "cash" ? rf : EXPECTED[ASSET[sym]] ?? 0.06), 0);
-    const feeW = syms.reduce((s, sym, i) => s + w[i] * fee(sym), 0);
+    const feeW = syms.reduce((s, sym, i) => s + w[i] * (fee(sym) + drag(sym)), 0);
     return { years, contributed, bands, p10: pct(finals, 0.1), p50: pct(finals, 0.5), p90: pct(finals, 0.9),
-             probBelow: below / N, probDD30: lostHalf / N, expRet: expGross - feeW, expGross, fee: feeW, paths: N,
-             real: { p10: pct(nets, 0.1), p50: pct(nets, 0.5), p90: pct(nets, 0.9), inflation: infl, isr, contributedReal: contributed / deflate,
-                     probBelowReal: nets.filter((x) => x < contributed).length / N } };
+             probBelow: below / N, probDD30: lostHalf / N, expRet: expGross - feeW, expGross, fee: feeW, paths: N, method: boot ? "bootstrap" : "normal", months: boot ? H.length : 0,
+             withholding: wh, isrMode,
+             real: { p10: pct(nets, 0.1), p50: pct(nets, 0.5), p90: pct(nets, 0.9), inflation: infl, isr, contributedReal: contribReal,
+                     probBelowReal: nets.filter((x) => x < contribReal).length / N } };
   }
 
   // Pesos actuales por clase de activo contra la mezcla del portafolio recomendado
@@ -484,6 +514,6 @@
     return ((now == null ? Date.now() : now) - last) / 864e5 > REVIEW_DAYS;
   }
 
-  const QXP = { SECTIONS, QUESTIONS, PROFILE_ORDER, PROFILE_TEXT, PROFILE_INFO, REVIEW_DAYS, profileTable, needsReview, MIX, ASSET, NAMES, KIND, EXPECTED, TER, REAL, evaluate, withProfile, missing, buildPortfolios, referenceWeights, monthly, backtest, monteCarlo, mixOf };
+  const QXP = { SECTIONS, QUESTIONS, PROFILE_ORDER, PROFILE_TEXT, PROFILE_INFO, REVIEW_DAYS, profileTable, needsReview, MIX, ASSET, NAMES, KIND, EXPECTED, TER, REAL, DIVY, evaluate, withProfile, missing, buildPortfolios, referenceWeights, monthly, backtest, monteCarlo, mixOf };
   if (typeof module !== "undefined" && module.exports) module.exports = QXP; else root.QXP = QXP;
 })(typeof self !== "undefined" ? self : this);
