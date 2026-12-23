@@ -17,8 +17,12 @@ async function sha1(s: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// último error de Claude (para ?selftest=1): si la traducción falla, la noticia sale en inglés sin avisar
+export let lastError = "";
+
 // sb: cliente con service role (fa_cache). Devuelve la lista en español en el mismo orden.
 export async function toSpanish(texts: string[], sb: any): Promise<string[]> {
+  lastError = "";
   const src = texts.map((t) => String(t ?? "").slice(0, 1200));
   const uniq = [...new Set(src.filter((t) => t.trim()))];
   if (!uniq.length) return src;
@@ -33,6 +37,7 @@ export async function toSpanish(texts: string[], sb: any): Promise<string[]> {
 
   const key = (Deno.env.get("ANTHROPIC_API_KEY") ?? "").replace(/^\s*(bearer\s+)?["']?|["']?\s*$/gi, "").replace(/\s+/g, "");
   const miss = uniq.filter((t) => !done.has(t));
+  if (miss.length && !key) lastError = "falta ANTHROPIC_API_KEY";
   if (miss.length && key) {
     const ai = new Anthropic({ apiKey: key, maxRetries: 1, timeout: 60_000 });
     for (let i = 0; i < miss.length; i += 30) {
@@ -46,14 +51,14 @@ export async function toSpanish(texts: string[], sb: any): Promise<string[]> {
         } as any);
         const txt = (r.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
         const es: unknown = JSON.parse(txt).es;
-        if (!Array.isArray(es) || es.length !== part.length) continue;
+        if (!Array.isArray(es) || es.length !== part.length) { lastError = `Claude devolvió ${Array.isArray(es) ? es.length : "?"} de ${part.length} textos`; continue; }
         const rows: any[] = [];
         part.forEach((t, j) => {
           const v = String(es[j] ?? "").trim();
           if (v) { done.set(t, v); rows.push({ key: keys.get(t), data: { es: v }, fetched_at: new Date().toISOString() }); }
         });
         if (rows.length) await sb.from("fa_cache").upsert(rows);
-      } catch { /* esa tanda se queda en inglés */ }
+      } catch (e) { lastError = (e as Error).message.slice(0, 300); /* esa tanda se queda en inglés */ }
     }
   }
   return src.map((t) => done.get(t) ?? t);
