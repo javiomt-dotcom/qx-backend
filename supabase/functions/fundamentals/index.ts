@@ -15,7 +15,8 @@
 // Caché en la tabla fa_cache (sólo service role).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { copilot, ragProbe } from "./copilot.ts";
-import { toSpanish } from "./translate.ts";
+import * as TR from "./translate.ts";
+const toSpanish = TR.toSpanish;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -451,7 +452,7 @@ async function brief(symbols: string[]) {
 }
 
 async function selftest() {
-  return await cached("selftest:v8", 10 * 60_000, async () => {
+  return await cached("selftest:v9", 10 * 60_000, async () => {
     const r: Record<string, string> = {};
     const t = async (n: string, f: () => Promise<string>) => {
       try { r[n] = await f(); } catch (e) { r[n] = "error: " + (e as Error).message; }
@@ -470,7 +471,8 @@ async function selftest() {
     await t("rf", async () => JSON.stringify(await riskFree()));
     await t("copilot", async () => Deno.env.get("ANTHROPIC_API_KEY") ? "llave configurada" : "falta ANTHROPIC_API_KEY");
     await t("sec10k_nvda", () => ragProbe("NVDA", { cached, cikMap, ua: UA }));
-    await t("translate", async () => (await toSpanish(["Fed holds rates steady as inflation cools"], sbAdmin))[0]);
+    // texto con la hora para que no salga de la caché y de verdad llame a Claude
+    await t("translate", async () => { const x = (await toSpanish([`Stocks rise as investors await data (check ${new Date().toISOString().slice(0, 16)})`], sbAdmin))[0]; return TR.lastError ? `error: ${TR.lastError}` : x; });
     await t("news", async () => { const n = await news(["AAPL"]); return `ok (${n.market.length} titulares del mercado, ${(n.companies.AAPL ?? []).length} de AAPL${n.errors.length ? "; " + n.errors.join("; ") : ""})`; });
     return r;
   });
