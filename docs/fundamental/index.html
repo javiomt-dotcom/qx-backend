@@ -675,10 +675,13 @@ function renderRecent(){
 // «NVIDIA Corporation Common Stock» → «NVIDIA Corporation»
 const cleanName = (n) => String(n || "").replace(/\s*[-–,]?\s*(Class [A-Z] )?(Common Stock|Ordinary Shares|Common Shares|American Depositary Shares|Sponsored ADR)\b.*$/i, "").trim();
 // ---- ideas de crecimiento: empresas que hoy pasan reglas fijas, con el historial real de esas reglas ----
-let IDEAS = null, IDEAS_TAB = "growth";
+let IDEAS = null, IDEAS_TAB = "growth", HG = null;
+const ideasSeg = () => `<span class="seg" id="ideasSeg"><button data-k="growth" class="${IDEAS_TAB==="growth"?"on":""}">Más crecimiento</button><button data-k="garp" class="${IDEAS_TAB==="garp"?"on":""}">Crecimiento a precio razonable</button>${HG ? `<button data-k="hg" class="${IDEAS_TAB==="hg"?"on":""}">Alto crecimiento (apuesta)</button>` : ""}</span>`;
 async function renderIdeas(){
   const el = $("ideas"); if (!el) return;
   if (!IDEAS) { try { IDEAS = await (await fetch("ideas.json", {cache: "no-cache"})).json(); } catch { el.innerHTML = ""; return; } }
+  if (!HG) { try { HG = await (await fetch("highgrowth.json", {cache: "no-cache"})).json(); } catch { HG = null; } }
+  if (IDEAS_TAB === "hg" && HG) return renderHighGrowth(el);
   const kpi = (k, v, s, c = "") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s || ""}</div></div>`;
   const I = IDEAS, bt = I.backtest || {}, list = I[IDEAS_TAB] || [];
   const key = IDEAS_TAB === "garp" ? "GARP" : "G15", me = bt[key] || {}, sp = bt.SPY || {}, qq = bt.QQQ || {};
@@ -695,13 +698,51 @@ async function renderIdeas(){
     </div>
     <div class="scroll" style="margin-top:10px"><table><tr><th>Año</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr>${yrow(key, IDEAS_TAB === "garp" ? "Crecimiento + PEG ≤ 2" : "Canasta de crecimiento")}${yrow("SPY", "S&P 500")}${yrow("QQQ", "Nasdaq 100")}</table></div>
     <div class="lbl" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Las ${list.length} de hoy</span>
-      <span class="seg" id="ideasSeg"><button data-k="growth" class="${IDEAS_TAB==="growth"?"on":""}">Más crecimiento</button><button data-k="garp" class="${IDEAS_TAB==="garp"?"on":""}">Crecimiento a precio razonable</button></span></div>
+      ${ideasSeg()}</div>
     <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Utilidad por acción (3 años, al año)</th><th>PEG</th><th title="Lectura QX: calidad y precio con reglas fijas, igual para todos">Lectura QX</th><th title="DCF de dos etapas: positivo = abajo de su valor estimado">Margen DCF</th><th>Beta</th><th>1 año</th></tr>
       ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(cleanName(x.name))}</td><td class="up">${pct(x.revG3,0,true)}</td><td class="${cls(x.epsG3)}">${pct(x.epsG3,0,true)}</td><td>${x.peg ? fx(x.peg,1) : "—"}</td>${crecCells(x.symbol)}</tr>`).join("")}
     </table></div>
     <p class="note">PEG aquí = P/U del último año entre el crecimiento de la utilidad por acción de los últimos 3 años; cuando ese crecimiento fue enorme (salir de pérdidas o de un año malo) el PEG sale casi 0 y exagera lo barato, porque ese ritmo casi nunca se repite. Toca un símbolo para ver su valuación por múltiplos, DCF y calidad. La lista se actualiza cuando volvemos a correr la investigación (research_growth.py). Ofrecer selecciones de acciones a clientes como recomendación puede requerir registro ante la CNBV.</p>`);
   for (const b of el.querySelectorAll("#ideasSeg button")) b.onclick = () => { IDEAS_TAB = b.dataset.k; renderIdeas(); };
   for (const a of el.querySelectorAll("[data-is]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.is); };
+}
+
+// Alto crecimiento (apuesta): reglas de research_highgrowth.py (2026-12-27). Perdió contra el S&P 500 en 2017–2026, por eso
+// sólo es una lista para estudiar: no entra en los portafolios modelo de Mi perfil.
+function renderHighGrowth(el){
+  const H = HG, bt = H.backtest || {}, me = bt.A12 || {}, sp = bt.SPY || {}, qq = bt.QQQ || {}, rc = H.record || {}, list = H.today || [];
+  const kpi = (k, v, s, c = "") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s || ""}</div></div>`;
+  const yrs = Object.keys((H.byYear || {}).SPY || {});
+  const yrow = (k, lbl) => `<tr><td class="k">${lbl}</td>${yrs.map(y => { const v = H.byYear[k]?.[y]; return `<td class="${cls(v)}">${pct(v,0,true)}</td>`; }).join("")}</tr>`;
+  const nv = (H.nvda || []).map(x => `${x.in.slice(0,4)}${x.out ? "–" + x.out.slice(0,4) : " a hoy"}: ${pct(x.r,0,true)} (S&P ${pct(x.spy,0,true)})`).join("; ");
+  el.innerHTML = panel("Alto crecimiento (apuesta)", `reglas fijas · datos al ${esc(H.asOf || "")}`, `
+    <div class="honest"><b>Lista para estudiar, no una recomendación. Con datos reales perdió contra el S&P 500.</b> Son empresas que hoy crecen rápido con fundamentos y cuyo precio ya viene subiendo. Reglas: ${esc(String(H.rules || "").replace(/\.$/, ""))}. Probamos esas reglas con datos como se veían en cada fecha desde ${esc((H.from||"").slice(0,4))}, dejando correr a las ganadoras: rindió <b>${pct(me.ann,1,true)} al año contra ${pct(sp.ann,1,true)} del S&P 500</b> y ${pct(qq.ann,1,true)} del Nasdaq 100, con una peor caída de ${pct(me.dd,0)}. Por eso no entra en ningún portafolio modelo, ni siquiera en el agresivo.</div>
+    <div class="kpis">
+      ${kpi("Estrategia al año", pct(me.ann,1,true), `${esc((H.from||"").slice(0,7))} a ${esc((H.to||"").slice(0,7))}`, cls((me.ann ?? 0) - (sp.ann ?? 0)))}
+      ${kpi("S&P 500", pct(sp.ann,1,true), "mismas fechas")}
+      ${kpi("Nasdaq 100", pct(qq.ann,1,true), "mismas fechas")}
+      ${kpi("Peor caída", pct(me.dd,0), "S&P " + pct(sp.dd,0), "down")}
+      ${kpi("Le ganaron al S&P", rc.buys ? pct(rc.beatSpy / rc.buys,0) : "—", `${rc.beatSpy ?? "—"} de ${rc.buys ?? "—"} compras; ${rc.lostHalf ?? "—"} perdieron 50% o más`)}
+    </div>
+    <div class="scroll" style="margin-top:10px"><table><tr><th>Año</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr>${yrow("A12", "Alto crecimiento")}${yrow("SPY", "S&P 500")}${yrow("QQQ", "Nasdaq 100")}</table></div>
+    ${nv ? `<p class="note"><b>¿Y NVDA?</b> Las reglas sí la eligieron: ${esc(nv)}. ${H.nvda[0]?.out ? `Salió en ${esc(H.nvda[0].out.slice(0,4))}, cuando dejó de pasar las reglas, y se perdió buena parte de la subida que vino después. ` : ""}Hoy NVDA parece obvia; en su momento venía mezclada con muchas que no funcionaron.</p>` : ""}
+    <div class="lbl" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Las ${list.length} que pasan hoy</span>${ideasSeg()}</div>
+    <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Margen bruto</th><th title="Rendimiento de 12 meses sin contar el último mes">Precio 12 meses</th><th title="Valor de mercado entre ventas del último año">Precio / ventas</th><th title="Lectura QX: calidad y precio con reglas fijas, igual para todos">Lectura QX</th><th title="DCF de dos etapas: positivo = abajo de su valor estimado">Margen DCF</th><th>Beta</th><th>1 año</th></tr>
+      ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(cleanName(x.name))}</td><td class="up">${pct(x.revG3,0,true)}</td><td>${pct(x.gm,0)}</td><td class="${cls(x.mom)}">${pct(x.mom,0,true)}</td><td>${x.ps ? fx(x.ps,1) + "×" : "—"}</td>${crecCells(x.symbol)}</tr>`).join("")}
+    </table></div>
+    <p class="note">Cómo se probó: cada trimestre, entre las 1,000 acciones más negociadas de ese momento y sólo con los reportes anuales (10-K) ya publicados, entraban hasta 12 empresas que pasaban las reglas; se dejaba crecer a las ganadoras (tope de 25% cada una) y una salía sólo si fallaba las reglas dos trimestres seguidos. Con 8 o 20 empresas, con el mismo peso cada trimestre o con un filtro de precio también perdió. Incluye dividendos y un costo de 0.10% por operación; no incluye impuestos. Investigación ${esc(String(H.run || ""))} (research_highgrowth.py). Ofrecer selecciones de acciones a clientes como recomendación puede requerir registro ante la CNBV.</p>`);
+  for (const b of el.querySelectorAll("#ideasSeg button")) b.onclick = () => { IDEAS_TAB = b.dataset.k; renderIdeas(); };
+  for (const a of el.querySelectorAll("[data-is]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.is); };
+  // los datos de mercado de estas empresas (el resumen de la función acepta 30 símbolos por llamada)
+  const tried = renderHighGrowth.tried ||= new Set();
+  const miss = list.map(x => x.symbol).filter(s => CRB && !CRB.items?.[s] && !tried.has(s));
+  if (CRB && miss.length && !renderHighGrowth.busy){
+    renderHighGrowth.busy = true; miss.forEach(s => tried.add(s));
+    call({action:"brief", symbols: miss}).then(b => {
+      CRB.items = {...CRB.items, ...(b.items || {})}; CRB.quotes = {...CRB.quotes, ...(b.quotes || {})};
+      if (TAB === "crec" && IDEAS_TAB === "hg") renderIdeas();
+    }).catch(() => {}).finally(() => { renderHighGrowth.busy = false; });
+  }
 }
 
 // ---------- Lectura QX: calidad y precio (igual para todos) ----------
