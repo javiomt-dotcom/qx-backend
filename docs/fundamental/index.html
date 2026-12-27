@@ -349,13 +349,13 @@ th{font-size:11px}
 .starters button:hover{border-color:var(--amber)}
 .starters button b{font:600 15px var(--mono);color:var(--amber)}
 .starters button span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.banner span{flex:1;min-width:0}
 .banner .x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:0 4px;line-height:1}
 @media (max-width:600px){
   .subtabs{top:0;margin-left:-16px;margin-right:-16px;border-left:0;border-right:0}
   .subtabs button{padding:10px 12px;font:500 14px var(--sans);letter-spacing:0;text-transform:none}
   .banner{font-size:12.5px;flex-wrap:nowrap}
-  .banner span{flex:1}
-}
+  }
 </style>
 </head>
 <body>
@@ -1017,6 +1017,7 @@ function renderCompany(){
   h += `<div class="tiles">${V.map(v => `<div class="tile go" role="button" tabindex="0" data-go="${v.go||"res"}" title="Ver el detalle"><div class="k">${v.k} <span class="arr">›</span></div><div class="v ${v.c}">${esc(v.v)}</div><div class="s">${esc(v.s)}</div></div>`).join("")}</div>`;
   // Sub-pestañas: Resumen, Valuación, Negocio y Riesgo. Todo se pinta una vez y sólo se esconde, así el DCF y el copiloto siguen vivos.
   const SEC = {res: "", val: "", neg: "", rie: ""};
+  let yieldsP = "";
   const SUBS = [["res","Resumen"], ["val","Valuación"], ["neg","Negocio"], ["rie","Riesgo"]].filter(([k]) => k === "res" || !C.isEtf || k === "rie");
   if (!SUBS.some(([k]) => k === SUBTAB)) SUBTAB = "res";
   SEC.res += labelPanel(C);
@@ -1049,7 +1050,7 @@ function renderCompany(){
   if (f){
     const rd = (x, lo, hi, good, bad, mid) => !ok(x) ? "" : x <= lo ? good : x >= hi ? bad : mid;
     const vrow = (k, v, read) => `<tr><td class="k">${k}</td><td>${v}</td><td class="read">${read||""}</td></tr>`;
-    SEC.val += panel("Lo que el negocio te regresa", "rendimientos", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
+    yieldsP = panel("Lo que el negocio te regresa", "rendimientos", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
       ${vrow("Rendimiento de flujo libre", `<span class="${cls(f.fcfYield)}">${pct(f.fcfYield,1)}</span>`, "Flujo libre del año entre el valor en bolsa. Como una «tasa» que genera el negocio. S&P ≈ 3–4%.")}
       ${vrow("Rendimiento de utilidades (EBIT/EV)", pct(f.earnYield,1), "La métrica de Greenblatt: más alto = más barato.")}
       ${vrow("Dividendo", pct(f.divYield,2), (ok(f.payout) ? `Reparte ${pct(f.payout,0)} de su utilidad. ` : "") + (f.divYield > 0 ? `Para ti, ya con la retención de EE. UU. (${pct(taxWh(),0)}${TAX.w8 ? ", con W-8BEN" : ", sin W-8BEN"}): ${pct(f.divYield * (1 - taxWh()),2)}.` : ""))}
@@ -1059,7 +1060,7 @@ function renderCompany(){
       </table></div><p class="note">${REF}: cifras redondas para dar contexto, no un objetivo.</p>`);
   }
 
-  if (f) SEC.val = panel("Valuación por múltiplos", "contra su propia historia y el S&P 500", multiplesHtml(C), "multP") + SEC.val;
+  if (f) SEC.val += panel("Valuación por múltiplos", "contra su propia historia y el S&P 500", multiplesHtml(C), "multP");
 
   // DCF
   if (f && !f.financial && DCF){
@@ -1068,6 +1069,7 @@ function renderCompany(){
     SEC.val += panel("Valuación por flujo descontado (DCF)", "", `<p class="note">${esc(d.symbol)} es una empresa financiera (${esc(prof.finnhubIndustry)}). Su «flujo libre» incluye préstamos y depósitos, así que un DCF normal da números sin sentido. Para bancos se usa P/VL contra ROE: un banco con ROE de 15% que cotiza a 1.5× libros es razonable; a 3× es caro.</p>`);
   }
 
+  SEC.val += yieldsP;
   if (f){
     const qrow = (k, v, read) => `<tr><td class="k">${k}</td><td>${v}</td><td class="read">${read||""}</td></tr>`;
     SEC.neg += panel("Calidad y rentabilidad", `año fiscal ${esc(f.fy)}`, `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
