@@ -409,7 +409,7 @@ th{font-size:11px}
       <div class="sugg" id="sugg" hidden></div>
     </div>
     <div class="recent" id="recent"></div>
-    <button class="btn sm" id="bIdeas" type="button" style="margin-top:8px">💡 Empresas con potencial de crecimiento</button>
+    <button class="btn sm" id="bIdeas" type="button" style="margin-top:8px;max-width:100%;white-space:normal;text-align:left">💡 Empresas con potencial de crecimiento</button>
     <div id="co"></div>
   </section>
 
@@ -743,7 +743,7 @@ function renderNews(){
       const xs = NW.companies?.[s] || [];
       return `<div class="lbl" style="margin-top:10px"><a href="#${esc(s)}" data-an="${esc(s)}" class="sym">${esc(s)}</a></div>` + (xs.length ? xs.map(newsItem).join("") : `<p class="note" style="margin:4px 0">Sin noticias esta semana.</p>`);
     }).join(""));
-  } else h += `<div class="banner" style="margin-top:10px"><span>Agrega acciones a tu portafolio o a favoritos (botón ☆ en cada empresa) y aquí arriba verás primero sus noticias de la semana.</span></div>`;
+  } else h += `<p class="note" style="margin:10px 0 0">💡 <span>Agrega acciones a tu portafolio o a favoritos (botón ☆ en cada empresa) y aquí arriba verás primero sus noticias de la semana.</span></p>`;
   const d = NM?.day;
   if (d){
     const hd = d.headlines || {}, rc = hd.react || {};
