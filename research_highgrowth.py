@@ -402,6 +402,11 @@ def main():
                       "gm": round(info[r]["gm"], 4), "mom": round(info[r]["mom"], 4),
                       "ps": round(info[r]["ps"], 1) if info[r]["ps"] else None} for r in ent[:20]],
            "record": {"buys": n, "beatSpy": beat, "lost": lost, "lostHalf": half, "doubled": dbl},
+           "byYear": {k: {y: round(float(np.prod(1 + np.array([x for x, d in zip(series[k][0], D) if d[:4] == y])) - 1), 4)
+                          for y in years} for k in ("A12", "SPY", "QQQ")},
+           "nvda": [{"in": x[1], "out": None if x[2] == dates[-1] else x[2], "r": round(x[3], 2), "spy": round(x[4], 2)} for x in nv],
+           "rules": "Ventas +15% al año (3 años) y +10% el último; margen bruto de 40% o más; flujo libre positivo o mejorando; "
+                    "acciones +15% o menos en 3 años; precio subiendo en 12 meses (tercio más alto del mercado).",
            "backtest": {k: {kk: round(vv, 4) for kk, vv in stats(series[k][0]).items()} for k in ("A12", "B12", "C12", "G15", "SPY", "QQQ", "MIX_AGR", "MIX_CRE")}}
     with open("highgrowth.json", "w") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1)

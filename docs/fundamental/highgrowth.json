@@ -1,0 +1,275 @@
+{
+ "asOf": "2026-12-24",
+ "from": "2017-04-04",
+ "to": "2026-12-24",
+ "hold": [
+  {
+   "symbol": "NET",
+   "w": 0.2694,
+   "name": "Cloudflare, Inc. Class A common stock, par value $0.001 per share"
+  },
+  {
+   "symbol": "APP",
+   "w": 0.1181,
+   "name": "Applovin Corporation Class A Common Stock"
+  },
+  {
+   "symbol": "SNOW",
+   "w": 0.1087,
+   "name": "Snowflake Inc."
+  },
+  {
+   "symbol": "PEN",
+   "w": 0.1026,
+   "name": "Penumbra, Inc."
+  },
+  {
+   "symbol": "ANET",
+   "w": 0.0864,
+   "name": "Arista Networks"
+  },
+  {
+   "symbol": "CRWD",
+   "w": 0.0705,
+   "name": "CrowdStrike Holdings, Inc. Class A Common Stock"
+  },
+  {
+   "symbol": "RGLD",
+   "w": 0.0455,
+   "name": "Royal Gold, Inc. Common Stock"
+  },
+  {
+   "symbol": "LLY",
+   "w": 0.0448,
+   "name": "Eli Lilly & Co."
+  },
+  {
+   "symbol": "NVDA",
+   "w": 0.0373,
+   "name": "NVIDIA Corporation Common Stock"
+  },
+  {
+   "symbol": "FSLR",
+   "w": 0.0255,
+   "name": "First Solar, Inc. Common Stock"
+  },
+  {
+   "symbol": "DOCN",
+   "w": 0.0226,
+   "name": "DigitalOcean Holdings, Inc."
+  },
+  {
+   "symbol": "FTNT",
+   "w": 0.0019,
+   "name": "Fortinet, Inc. Common Stock"
+  }
+ ],
+ "spyW": 0.0669,
+ "today": [
+  {
+   "symbol": "CRWD",
+   "name": "CrowdStrike Holdings, Inc. Class A Common Stock",
+   "revG3": 0.2901,
+   "gm": 0.7467,
+   "mom": 0.7614,
+   "ps": 55.6
+  },
+  {
+   "symbol": "ELF",
+   "name": "e.l.f. Beauty, Inc.",
+   "revG3": 0.414,
+   "gm": 0.7072,
+   "mom": 0.3771,
+   "ps": 3.5
+  },
+  {
+   "symbol": "LLY",
+   "name": "Eli Lilly & Co.",
+   "revG3": 0.3169,
+   "gm": 0.8304,
+   "mom": 0.3214,
+   "ps": 19.5
+  },
+  {
+   "symbol": "NET",
+   "name": "Cloudflare, Inc. Class A common stock, par value $0.001 per share",
+   "revG3": 0.3051,
+   "gm": 0.7451,
+   "mom": 0.4217,
+   "ps": null
+  },
+  {
+   "symbol": "OKTA",
+   "name": "Okta, Inc. Class A Common Stock",
+   "revG3": 0.1625,
+   "gm": 0.7736,
+   "mom": 1.2246,
+   "ps": null
+  },
+  {
+   "symbol": "SNOW",
+   "name": "Snowflake Inc.",
+   "revG3": 0.3138,
+   "gm": 0.6717,
+   "mom": 0.2043,
+   "ps": 22.7
+  },
+  {
+   "symbol": "FTNT",
+   "name": "Fortinet, Inc. Common Stock",
+   "revG3": 0.1546,
+   "gm": 0.8046,
+   "mom": 0.6427,
+   "ps": 21.8
+  },
+  {
+   "symbol": "DOCN",
+   "name": "DigitalOcean Holdings, Inc.",
+   "revG3": 0.1608,
+   "gm": 0.5986,
+   "mom": 0.5126,
+   "ps": 10.8
+  },
+  {
+   "symbol": "BRZE",
+   "name": "Braze, Inc. Class A Common Stock",
+   "revG3": 0.2759,
+   "gm": 0.6715,
+   "mom": 0.2925,
+   "ps": 7.3
+  },
+  {
+   "symbol": "ANET",
+   "name": "Arista Networks",
+   "revG3": 0.2715,
+   "gm": 0.6406,
+   "mom": 0.2836,
+   "ps": 32.9
+  }
+ ],
+ "record": {
+  "buys": 78,
+  "beatSpy": 30,
+  "lost": 42,
+  "lostHalf": 4,
+  "doubled": 4
+ },
+ "backtest": {
+  "A12": {
+   "cum": 1.3597,
+   "ann": 0.0925,
+   "vol": 0.3017,
+   "sharpe": 0.4446,
+   "dd": -0.4958
+  },
+  "B12": {
+   "cum": 1.8054,
+   "ann": 0.1121,
+   "vol": 0.2427,
+   "sharpe": 0.5597,
+   "dd": -0.3411
+  },
+  "C12": {
+   "cum": 0.383,
+   "ann": 0.034,
+   "vol": 0.2799,
+   "sharpe": 0.2597,
+   "dd": -0.5003
+  },
+  "G15": {
+   "cum": 1.6282,
+   "ann": 0.1047,
+   "vol": 0.243,
+   "sharpe": 0.5317,
+   "dd": -0.4225
+  },
+  "SPY": {
+   "cum": 2.6409,
+   "ann": 0.1424,
+   "vol": 0.1818,
+   "sharpe": 0.8238,
+   "dd": -0.338
+  },
+  "QQQ": {
+   "cum": 4.5066,
+   "ann": 0.1921,
+   "vol": 0.2337,
+   "sharpe": 0.8694,
+   "dd": -0.35
+  },
+  "MIX_AGR": {
+   "cum": 2.3884,
+   "ann": 0.134,
+   "vol": 0.2001,
+   "sharpe": 0.7287,
+   "dd": -0.3391
+  },
+  "MIX_CRE": {
+   "cum": 2.4974,
+   "ann": 0.1377,
+   "vol": 0.1914,
+   "sharpe": 0.77,
+   "dd": -0.3386
+  }
+ },
+ "byYear": {
+  "A12": {
+   "2017": 0.23,
+   "2018": -0.113,
+   "2019": 0.353,
+   "2020": 0.332,
+   "2021": 0.03,
+   "2022": -0.364,
+   "2023": 0.304,
+   "2024": 0.476,
+   "2025": -0.152,
+   "2026": 0.123
+  },
+  "SPY": {
+   "2017": 0.151,
+   "2018": -0.05,
+   "2019": 0.311,
+   "2020": 0.185,
+   "2021": 0.286,
+   "2022": -0.182,
+   "2023": 0.262,
+   "2024": 0.249,
+   "2025": 0.177,
+   "2026": 0.098
+  },
+  "QQQ": {
+   "2017": 0.186,
+   "2018": -0.001,
+   "2019": 0.39,
+   "2020": 0.486,
+   "2021": 0.274,
+   "2022": -0.325,
+   "2023": 0.549,
+   "2024": 0.256,
+   "2025": 0.208,
+   "2026": 0.114
+  }
+ },
+ "nvda": [
+  {
+   "in": "2017-04-03",
+   "out": "2019-04-01",
+   "r": 0.69,
+   "spy": 0.26
+  },
+  {
+   "in": "2024-07-01",
+   "out": "2025-07-01",
+   "r": 0.23,
+   "spy": 0.15
+  },
+  {
+   "in": "2026-04-01",
+   "out": null,
+   "r": -0.19,
+   "spy": 0.14
+  }
+ ],
+ "run": 52040003484,
+ "rules": "Ventas +15% al año (3 años) y +10% el último; margen bruto de 40% o más; flujo libre positivo o mejorando; acciones +15% o menos en 3 años; precio subiendo en 12 meses (tercio más alto del mercado)."
+}
