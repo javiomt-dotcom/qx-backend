@@ -18,6 +18,7 @@ on:
           - research_buffett.py
           - research_growth.py
           - research_labels.py
+          - research_highgrowth.py
 
 jobs:
   research:
@@ -33,7 +34,7 @@ jobs:
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID || secrets.ALPACA_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY || secrets.ALPACA_SECRETO }}
-      - run: grep -v -e '^\[' -e '^IDEAS_JSON' research.md >> "$GITHUB_STEP_SUMMARY"
+      - run: grep -v -e '^\[' -e '^IDEAS_JSON' -e '^HG_JSON' research.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -42,4 +43,5 @@ jobs:
             research.md
             research_portfolios.json
             growth_ideas.json
+            highgrowth.json
           if-no-files-found: ignore
