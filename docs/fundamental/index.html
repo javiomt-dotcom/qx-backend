@@ -329,6 +329,33 @@ th{font-size:11px}
   .badge{min-height:36px}
   nav.mob button{font:500 10.5px var(--sans);letter-spacing:0;text-transform:none}
 }
+/* ---- Uso (revisión 27-dic): sub-pestañas de empresa, cabecera en laptop, inicio en Buscar ---- */
+.brand{flex-shrink:0}
+.brand .badge{max-width:none;overflow:visible}
+.top .tabs{min-width:0;flex-wrap:nowrap}
+.tabs button{white-space:nowrap}
+@media (max-width:1180px){.tabs button{padding:6px 8px;font-size:13px;letter-spacing:.06em}.top .brand span:not(.badge){display:none}}
+.subtabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;margin-top:10px;padding:6px;background:rgba(15,17,19,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--rule-soft);overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{flex:1 0 auto;background:none;border:1px solid transparent;border-radius:3px;padding:8px 14px;font:600 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;white-space:nowrap}
+.subtabs button[aria-selected="true"]{color:var(--amber);border-color:var(--rule);background:var(--panel-2)}
+.subsec[hidden]{display:none}
+.tile.go{cursor:pointer;text-align:left}
+.tile.go:hover{background:var(--panel-2)}
+.tile .arr{color:var(--dim);float:right}
+.starters{margin-top:14px}
+.starters .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:8px;margin-top:8px}
+.starters button{display:block;text-align:left;background:var(--panel);border:1px solid var(--rule-soft);border-radius:4px;padding:10px 12px;cursor:pointer;color:var(--fg)}
+.starters button:hover{border-color:var(--amber)}
+.starters button b{font:600 15px var(--mono);color:var(--amber)}
+.starters button span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.banner .x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:0 4px;line-height:1}
+@media (max-width:600px){
+  .subtabs{top:0;margin-left:-16px;margin-right:-16px;border-left:0;border-right:0}
+  .subtabs button{padding:10px 12px;font:500 14px var(--sans);letter-spacing:0;text-transform:none}
+  .banner{font-size:12.5px;flex-wrap:nowrap}
+  .banner span{flex:1}
+}
 </style>
 </head>
 <body>
@@ -369,7 +396,7 @@ th{font-size:11px}
     </div>
   </div>
   <div class="disc">Herramienta educativa: la Lectura QX (calidad y precio) sale de reglas automáticas y fijas, igual para todos. No es una recomendación de compra o venta ni viene de un asesor registrado ante la CNBV.<span class="dsrc"> Datos: SEC EDGAR, Finnhub, Alpaca y FRED.</span></div>
-  <div class="banner" id="pfBanner" hidden><span>Aún no contestas tu perfil de inversionista. Con él se ajustan las observaciones y te muestro 4 o 5 portafolios modelo.</span><button class="btn sm pri" id="pfBannerGo">Contestar</button></div>
+  <div class="banner" id="pfBanner" hidden><span>Contesta tu perfil de inversionista (9 min) para ver portafolios modelo hechos a tu medida.</span><button class="btn sm pri" id="pfBannerGo">Contestar</button><button class="x" id="pfBannerX" type="button" aria-label="Ocultar este aviso" title="Ocultar">×</button></div>
 
   <section id="t-perfil" hidden>
     <div id="perfOut"></div>
@@ -464,7 +491,7 @@ const sb = supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, aut
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ok = (x) => x != null && isFinite(x);
-const pct = (x, d=1, sign=false) => !ok(x) ? "—" : (sign && x>0 ? "+" : "") + (x*100).toFixed(d) + "%";
+const pct = (x, d=1, sign=false) => { if (!ok(x)) return "—"; let t = (x*100).toFixed(d); if (+t === 0) t = (0).toFixed(d); return (sign && +t > 0 ? "+" : "") + t + "%"; };
 const cls = (x) => !ok(x) ? "mut" : x>0 ? "up" : x<0 ? "down" : "mut";
 const fx = (x, d=2) => !ok(x) ? "—" : x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const money = (x, d=2) => !ok(x) ? "—" : (x<0?"-":"") + "$" + fx(Math.abs(x), d);
@@ -478,7 +505,7 @@ const store = { get(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d;
 
 let USER = null, TAB = "buscar", SET = {profile:"moderado", cash:0}, POS = [], FAV = [];
 const CO = {};        // análisis por símbolo
-let CUR = null, DCF = null, CH_RANGE = 5;
+let CUR = null, DCF = null, CH_RANGE = 5, SUBTAB = "res";
 
 async function call(body){
   const {data, error} = await sb.functions.invoke("fundamentals", {body});
@@ -500,7 +527,8 @@ async function boot(){
   const h = (location.hash||"").slice(1).toUpperCase();
   renderRecent();
   $("bIdeas").onclick = () => setTab("crec");
-  setTab(SYM.test(h) ? "buscar" : store.get("fa_tab", EV ? "buscar" : "perfil"));
+  setTab(SYM.test(h) ? "buscar" : store.get("fa_tab", "buscar"));
+  if (!SYM.test(h)) renderStart();
   if (SYM.test(h)) analyze(h);
 }
 $("bIn").onclick = async () => {
@@ -536,7 +564,7 @@ function setTab(t){
   TAB = t; store.set("fa_tab", t);
   for (const b of document.querySelectorAll("[data-t]")) b.setAttribute("aria-selected", b.dataset.t===t ? "true" : "false");
   for (const id of ["perfil","buscar","port","fav","crec","news"]) $("t-"+id).hidden = id !== t;
-  $("pfBanner").hidden = !!EV || t === "perfil";
+  $("pfBanner").hidden = !!EV || t === "perfil" || store.get("fa_banner_off", false);
   if (t==="perfil") renderPerfil();
   if (t==="port") loadPortfolio();
   if (t==="fav") loadFav();
@@ -572,6 +600,14 @@ $("q").addEventListener("keydown", e => {
 $("bGo").onclick = () => { const v = $("q").value.trim().toUpperCase(); if (SYM.test(v)) analyze(v); else if (sList[0]) analyze(sList[0].symbol); };
 document.addEventListener("click", e => { if (!e.target.closest(".search")) $("sugg").hidden = true; });
 
+// Buscar vacío: empresas de ejemplo para empezar
+const STARTERS = [["AAPL","Apple","tecnología"], ["MSFT","Microsoft","software y nube"], ["KO","Coca-Cola","consumo básico"], ["COST","Costco","tiendas"], ["JNJ","Johnson & Johnson","salud"], ["VOO","Vanguard S&P 500","ETF del índice"]];
+function renderStart(){
+  if (CUR || $("co").innerHTML.trim()) return;
+  $("co").innerHTML = `<div class="starters"><div class="lbl">Empieza con una de estas</div><div class="grid">${STARTERS.map(([s, n, t]) => `<button type="button" data-st="${s}"><b>${s}</b> ${esc(n)}<span>${esc(t)}</span></button>`).join("")}</div>
+    <p class="note">Busca cualquier acción o ETF de EE. UU. por símbolo o nombre. Verás su precio contra el S&P 500, su valuación (múltiplos y DCF), la calidad del negocio y su riesgo, con una explicación de cada número.</p></div>`;
+  for (const b of $("co").querySelectorAll("[data-st]")) b.onclick = () => analyze(b.dataset.st);
+}
 function renderRecent(){
   const r = store.get("fa_recent", []);
   const favs = FAV.map(f => f.symbol);
@@ -580,6 +616,8 @@ function renderRecent(){
   for (const c of $("recent").querySelectorAll(".chip")) c.onclick = () => analyze(c.dataset.s);
 }
 
+// «NVIDIA Corporation Common Stock» → «NVIDIA Corporation»
+const cleanName = (n) => String(n || "").replace(/\s*[-–,]?\s*(Class [A-Z] )?(Common Stock|Ordinary Shares|Common Shares|American Depositary Shares|Sponsored ADR)\b.*$/i, "").trim();
 // ---- ideas de crecimiento: empresas que hoy pasan reglas fijas, con el historial real de esas reglas ----
 let IDEAS = null, IDEAS_TAB = "growth";
 async function renderIdeas(){
@@ -603,7 +641,7 @@ async function renderIdeas(){
     <div class="lbl" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Las ${list.length} de hoy</span>
       <span class="seg" id="ideasSeg"><button data-k="growth" class="${IDEAS_TAB==="growth"?"on":""}">Más crecimiento</button><button data-k="garp" class="${IDEAS_TAB==="garp"?"on":""}">Crecimiento a precio razonable</button></span></div>
     <div class="scroll"><table><tr><th>#</th><th>Símbolo</th><th class="l">Empresa</th><th>Ventas (3 años, al año)</th><th>Utilidad por acción (3 años, al año)</th><th>PEG</th><th title="Lectura QX: calidad y precio con reglas fijas, igual para todos">Lectura QX</th><th title="DCF de dos etapas: positivo = abajo de su valor estimado">Margen DCF</th><th>Beta</th><th>1 año</th></tr>
-      ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(x.name || "")}</td><td class="up">${pct(x.revG3,0,true)}</td><td class="${cls(x.epsG3)}">${pct(x.epsG3,0,true)}</td><td>${x.peg ? fx(x.peg,1) : "—"}</td>${crecCells(x.symbol)}</tr>`).join("")}
+      ${list.map((x, i) => `<tr><td class="mut">${i+1}</td><td class="sym"><a href="#${esc(x.symbol)}" data-is="${esc(x.symbol)}">${esc(x.symbol)}</a></td><td class="l">${esc(cleanName(x.name))}</td><td class="up">${pct(x.revG3,0,true)}</td><td class="${cls(x.epsG3)}">${pct(x.epsG3,0,true)}</td><td>${x.peg ? fx(x.peg,1) : "—"}</td>${crecCells(x.symbol)}</tr>`).join("")}
     </table></div>
     <p class="note">PEG aquí = P/U del último año entre el crecimiento de la utilidad por acción de los últimos 3 años; cuando ese crecimiento fue enorme (salir de pérdidas o de un año malo) el PEG sale casi 0 y exagera lo barato, porque ese ritmo casi nunca se repite. Toca un símbolo para ver su valuación por múltiplos, DCF y calidad. La lista se actualiza cuando volvemos a correr la investigación (research_growth.py). Ofrecer selecciones de acciones a clientes como recomendación puede requerir registro ante la CNBV.</p>`);
   for (const b of el.querySelectorAll("#ideasSeg button")) b.onclick = () => { IDEAS_TAB = b.dataset.k; renderIdeas(); };
@@ -626,15 +664,15 @@ const labChip = (L, big=false) => L ? `<span class="lab ${L.cls}${big?" big":""}
 function labelRecordHtml(){
   const R = LABELS || {}, Q = R.quality, Pg = R.price;
   if (!Q || !Pg) return `<p class="note">El historial de estos grupos (backtest de 10 años con datos como se veían en cada fecha) se está recalculando y aparecerá aquí.</p>`;
-  const row = (g, k, n, c) => g[k] ? `<tr><td class="l"><span class="lab ${c}">${n}</span></td><td class="${cls(g[k].ann - R.spy.ann)}">${pct(g[k].ann,1,true)}</td><td class="${cls(g[k].vsUni)}">${pct(g[k].vsUni,1,true)}</td><td>${fx(g[k].t)}</td><td>${fx(g[k].avgN,0)}</td></tr>` : "";
+  const row = (g, k, n, c) => g[k] ? `<tr><td class="l"><span class="lab ${c}">${n}</span></td><td>${pct(g[k].ann,1,true)}</td><td class="${cls(g[k].vsUni)}">${pct(g[k].vsUni,1,true)}</td><td>${fx(g[k].t)}</td><td>${fx(g[k].avgN,0)}</td></tr>` : "";
   const head = (t) => `<tr><th class="l">${t}</th><th>Al año</th><th>vs promedio de acciones</th><th>t</th><th>Empresas</th></tr>`;
-  return `<div class="scroll"><table>${head("Calidad")}
+  return `<details class="gl"><summary>¿Estos grupos le ganaron al mercado? Historial 2016–2026</summary><div class="scroll"><table>${head("Calidad")}
     ${row(Q,"alta","Alta","C")}${row(Q,"media","Media","M")}${row(Q,"baja","Baja","V")}
     ${head("Precio")}
     ${row(Pg,"descuento","Con descuento","P")}${row(Pg,"razonable","Razonable","P")}${row(Pg,"exigente","Exigente","P")}
     <tr><td class="l mut">Promedio de acciones</td><td>${pct(R.universe.ann,1,true)}</td><td>—</td><td></td><td></td></tr>
     <tr><td class="l mut">S&P 500</td><td>${pct(R.spy.ann,1,true)}</td><td>—</td><td></td><td></td></tr></table></div>
-    <p class="note">Backtest ${esc(R.from||"")} a ${esc(R.to||"")} (${R.quarters||"—"} trimestres): cada trimestre se calificó a las 1,000 acciones más negociadas de ese momento con sus 10-K ya publicados, y se midió cuánto rindió cada grupo hasta el siguiente trimestre (con dividendos, sin costos ni impuestos). Una t menor a 2 quiere decir que la diferencia puede ser suerte: ningún grupo es una señal para comprar o vender.</p>`;
+    <p class="note">Backtest ${esc(R.from||"")} a ${esc(R.to||"")} (${R.quarters||"—"} trimestres): cada trimestre se calificó a las 1,000 acciones más negociadas de ese momento con sus 10-K ya publicados, y se midió cuánto rindió cada grupo hasta el siguiente trimestre (con dividendos, sin costos ni impuestos). Una t menor a 2 quiere decir que la diferencia puede ser suerte: ningún grupo es una señal para comprar o vender.</p></details>`;
 }
 function labelPanel(C){
   const L = C.label;
@@ -699,6 +737,13 @@ function newsItem(x){
 }
 function renderNews(){
   const el = $("newsOut"); let h = "";
+  const mine = NW?._mine || [];
+  if (mine.length){
+    h += panel("Tus empresas", "portafolio y favoritos · últimos 7 días", mine.map(s => {
+      const xs = NW.companies?.[s] || [];
+      return `<div class="lbl" style="margin-top:10px"><a href="#${esc(s)}" data-an="${esc(s)}" class="sym">${esc(s)}</a></div>` + (xs.length ? xs.map(newsItem).join("") : `<p class="note" style="margin:4px 0">Sin noticias esta semana.</p>`);
+    }).join(""));
+  } else h += `<div class="banner" style="margin-top:10px"><span>Agrega acciones a tu portafolio o a favoritos (botón ☆ en cada empresa) y aquí arriba verás primero sus noticias de la semana.</span></div>`;
   const d = NM?.day;
   if (d){
     const hd = d.headlines || {}, rc = hd.react || {};
@@ -706,18 +751,11 @@ function renderNews(){
     h += panel("Cierre del mercado", `${esc(d.d)} · ${Number(d.n||0).toLocaleString("en-US")} titulares leídos`,
       `<div class="kpis">${kpi("S&P 500 (SPY)", pct(d.spy_ret,2,true), cls(d.spy_ret))}${kpi("Tono del día", (d.tone>=0?"+":"") + (+d.tone||0).toFixed(2), cls(d.tone))}${kpi("Acciones con noticia buena", pct(rc.pos,1,true), cls(rc.pos))}${kpi("Con noticia mala", pct(rc.neg,1,true), cls(rc.neg))}</div>
        ${(hd.macro||[]).length ? `<div class="lbl" style="margin-top:12px">Macro</div>${hd.macro.slice(0,6).map(x => `<div class="news"><b>${esc(x)}</b></div>`).join("")}` : ""}
-       ${(hd.movers||[]).length ? `<div class="lbl" style="margin-top:12px">Lo que movió acciones</div>${hd.movers.slice(0,8).map(m => `<div class="news"><b><a href="#${esc(m.s)}" data-an="${esc(m.s)}" class="sym">${esc(m.s)}</a> <span class="${cls(m.ret)}">${pct(m.ret,1,true)}</span> · ${esc(m.h)}</b></div>`).join("")}` : ""}
+       ${(hd.movers||[]).length ? `<details class="gl" style="margin-top:12px"><summary>Acciones que más se movieron con noticia (${Math.min(8, hd.movers.length)})</summary><p class="note" style="margin:4px 0 0">Suelen ser empresas chicas con saltos de un día: es ruido para invertir a largo plazo.</p>${hd.movers.slice(0,8).map(m => `<div class="news"><b><a href="#${esc(m.s)}" data-an="${esc(m.s)}" class="sym">${esc(m.s)}</a> <span class="${cls(m.ret)}">${pct(m.ret,1,true)}</span> · ${esc(m.h)}</b></div>`).join("")}</details>` : ""}
        <p class="note">Tono propio: palabras positivas menos negativas en los titulares de Benzinga en inglés (−1 a +1).${hd.lang==="es"?" Titulares traducidos al español automáticamente.":""}</p>`);
   }
   const mk = NW?.market || [];
   h += panel("Titulares importantes", "últimos 3 días", mk.length ? mk.slice(0, 15).map(newsItem).join("") : `<p class="empty">${NW?.error ? "No pude traer titulares: " + esc(NW.error) : "Sin titulares por ahora."}</p>`);
-  const mine = NW?._mine || [];
-  if (mine.length){
-    h += panel("Tus empresas", "portafolio y favoritos · últimos 7 días", mine.map(s => {
-      const xs = NW.companies?.[s] || [];
-      return `<div class="lbl" style="margin-top:10px"><a href="#${esc(s)}" data-an="${esc(s)}" class="sym">${esc(s)}</a></div>` + (xs.length ? xs.map(newsItem).join("") : `<p class="note" style="margin:4px 0">Sin noticias esta semana.</p>`);
-    }).join(""));
-  } else h += panel("Tus empresas", "", `<p class="empty">Agrega acciones a tu portafolio o a favoritos y aquí verás sus noticias de la semana.</p>`);
   h += `<p class="note">Cómo ordenamos: cada titular suma puntos por tema (Fed y tasas, inflación y empleo, resultados, fusiones, riesgo legal: 3; analistas, aranceles: 2; dividendos y recompras: 1), +1 si viene de una fuente grande (Reuters, Bloomberg, CNBC…) y +1 si tiene menos de 12 horas. Fuentes: Finnhub y Benzinga vía Alpaca; los titulares en inglés se traducen al español con Claude (el enlace abre la nota original). Las noticias son contexto: en nuestra prueba de 3 años no mejoraron las predicciones. <button class="btn sm" id="bNewsR">Actualizar</button></p>`;
   el.innerHTML = h;
   $("bNewsR").onclick = () => loadNews(true);
@@ -775,31 +813,31 @@ function verdicts(C, dv){
   const {f, risk, price} = C, out = [];
   // valuación
   if (C.isEtf) out.push({k:"Tipo", v:"ETF / fondo", c:"blue", s:"Los ETF no tienen estados financieros propios: aquí ves su riesgo y rendimiento."});
-  else if (f && f.financial) out.push({k:"Valuación", v: ok(f.pb) ? `P/VL ${f.pb.toFixed(1)}×` : "—", c:"blue", s:"En bancos y aseguradoras el DCF de flujo libre no aplica; se comparan con su valor en libros y su ROE."});
+  else if (f && f.financial) out.push({go:"val", k:"Valuación", v: ok(f.pb) ? `P/VL ${f.pb.toFixed(1)}×` : "—", c:"blue", s:"En bancos y aseguradoras el DCF de flujo libre no aplica; se comparan con su valor en libros y su ROE."});
   else if (dv && dv.perShare){
     const mos = 1 - price / dv.perShare;
     const ig = QX.impliedGrowth(DCF, price);
-    out.push({k:"Valuación (DCF)", v: mos >= 0.25 ? "Abajo de su valor estimado" : mos >= -0.1 ? "Cerca de su valor estimado" : "Arriba de su valor estimado", c: mos >= 0.25 ? "up" : mos >= -0.1 ? "amb" : "down",
+    out.push({go:"val", k:"Valuación (DCF)", v: mos >= 0.25 ? "Abajo de su valor estimado" : mos >= -0.1 ? "Cerca de su valor estimado" : "Arriba de su valor estimado", c: mos >= 0.25 ? "up" : mos >= -0.1 ? "amb" : "down",
       s: `Valor estimado ${money(dv.perShare)} vs precio ${money(price)} (margen ${pct(mos,0)}).` + (ig && ig.g!=null && !ig.above && !ig.below ? ` El precio supone que sus ventas crecen ${pct(ig.g,1)} al año los próximos 5 años.` : "")});
   } else out.push({k:"Valuación (DCF)", v:"No aplica", c:"mut", s:"Flujo libre negativo o sin datos suficientes: el DCF no da un valor confiable."});
   // calidad
   if (f && !f.financial){
     const b = QX.buffett(C.d.sec, f.mcap, C.cons && C.cons.equity);
     const q = b.items.slice(0,5).filter(x=>x.ok===true).length;
-    out.push({k:"Calidad", v:`${q} de 5 reglas`, c: q>=5 ? "up" : q>=3 ? "amb" : "down", s:`ROIC ${pct(f.roic,0)}, margen neto ${pct(f.netM,0)}. Reglas de calidad del backtest Buffett.`});
+    out.push({go:"neg", k:"Calidad", v:`${q} de 5 reglas`, c: q>=5 ? "up" : q>=3 ? "amb" : "down", s:`ROIC ${pct(f.roic,0)}, margen neto ${pct(f.netM,0)}. Reglas de calidad del backtest Buffett.`});
   } else if (f) out.push({k:"Rentabilidad", v:`ROE ${pct(f.roe,0)}`, c: f.roe>=0.12 ? "up" : "amb", s:"Para un banco, un ROE arriba de 12% sostenido suele ser bueno."});
   // salud
   if (C.pio || C.alt){
     const p = C.pio, a = C.alt;
     const good = (p ? p.score/p.of >= 0.67 : true) && (a ? a.zone==="segura" : true);
     const bad = (p && p.score/p.of < 0.4) || (a && a.zone==="peligro");
-    out.push({k:"Salud financiera", v: good ? "Sólida" : bad ? "Débil" : "Regular", c: good ? "up" : bad ? "down" : "amb",
+    out.push({go:"rie", k:"Salud financiera", v: good ? "Sólida" : bad ? "Débil" : "Regular", c: good ? "up" : bad ? "down" : "amb",
       s: [p ? `Piotroski ${p.score}/${p.of}` : null, a ? `Altman Z ${a.z.toFixed(1)} (zona ${a.zone})` : null, f && ok(f.ndEbitda) ? `deuda neta ${f.ndEbitda.toFixed(1)}× EBITDA` : null].filter(Boolean).join(", ") + "."});
   }
   // riesgo
   if (risk){
     const b = risk.beta5m ?? C.d.metric?.beta;
-    out.push({k:"Riesgo de mercado", v: ok(b) ? `Beta ${b.toFixed(2)}` : "—", c: !ok(b) ? "mut" : b > 1.3 ? "down" : b < 0.8 ? "up" : "amb",
+    out.push({go:"rie", k:"Riesgo de mercado", v: ok(b) ? `Beta ${b.toFixed(2)}` : "—", c: !ok(b) ? "mut" : b > 1.3 ? "down" : b < 0.8 ? "up" : "amb",
       s:`Volatilidad ${pct(risk.s3?.vol,0)} al año; peor caída en 5 años ${pct(risk.maxDD5,0)}.` + (ok(b) ? ` Si el S&P cae 10%, tiende a caer ~${(b*10).toFixed(0)}%.` : "") + profileFit(b)});
   }
   return out;
@@ -975,19 +1013,24 @@ function renderCompany(){
     </div></div></div>`;
 
   h += dataDates(C);
-  h += `<div class="tiles">${verdicts(C, dv).map(v => `<div class="tile"><div class="k">${v.k}</div><div class="v ${v.c}">${esc(v.v)}</div><div class="s">${esc(v.s)}</div></div>`).join("")}</div>`;
-  h += labelPanel(C);
-  if (!C.isEtf) h += panel("Copiloto IA", "explica con el 10-K de la SEC", aiHtml(C), "aiP");
-  if (f) h += profitHtml(C);
+  const V = verdicts(C, dv);
+  h += `<div class="tiles">${V.map(v => `<div class="tile go" role="button" tabindex="0" data-go="${v.go||"res"}" title="Ver el detalle"><div class="k">${v.k} <span class="arr">›</span></div><div class="v ${v.c}">${esc(v.v)}</div><div class="s">${esc(v.s)}</div></div>`).join("")}</div>`;
+  // Sub-pestañas: Resumen, Valuación, Negocio y Riesgo. Todo se pinta una vez y sólo se esconde, así el DCF y el copiloto siguen vivos.
+  const SEC = {res: "", val: "", neg: "", rie: ""};
+  const SUBS = [["res","Resumen"], ["val","Valuación"], ["neg","Negocio"], ["rie","Riesgo"]].filter(([k]) => k === "res" || !C.isEtf || k === "rie");
+  if (!SUBS.some(([k]) => k === SUBTAB)) SUBTAB = "res";
+  SEC.res += labelPanel(C);
 
   // precio vs SPY
-  h += panel("Precio contra el S&P 500", `<span class="seg" id="rng">${[1,3,5].map(y => `<button data-y="${y}" class="${y===CH_RANGE?"on":""}">${y}A</button>`).join("")}</span>`, `<div id="chart">${chartSvg(d.prices, d.spy, CH_RANGE)}</div>`);
+  SEC.res += panel("Precio contra el S&P 500", `<span class="seg" id="rng">${[1,3,5].map(y => `<button data-y="${y}" class="${y===CH_RANGE?"on":""}">${y}A</button>`).join("")}</span>`, `<div id="chart">${chartSvg(d.prices, d.spy, CH_RANGE)}</div>`);
+  if (!C.isEtf) SEC.res += panel("Copiloto IA", "explica con el 10-K de la SEC", aiHtml(C), "aiP");
+  if (f) SEC.neg += profitHtml(C);
 
   // riesgo
   if (risk){
     const s3 = risk.s3 || {}, sp = risk.spyS3 || {};
     const row = (k, a, b, read) => `<tr><td class="k">${k}</td><td>${a}</td><td class="mut">${b}</td><td class="read">${read||""}</td></tr>`;
-    h += `<div class="grid2">` + panel("Riesgo y rendimiento", "contra SPY", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>${esc(d.symbol)}</th><th>SPY</th><th class="l">Cómo leerlo</th></tr>
+    SEC.rie += panel("Riesgo y rendimiento", "contra SPY", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>${esc(d.symbol)}</th><th>SPY</th><th class="l">Cómo leerlo</th></tr>
       ${row("Beta 5 años (mensual)", fx(risk.beta5m), "1.00", "Cuánto se mueve contra el mercado. 1 = igual; 1.5 = 50% más.")}
       ${row("Beta 1 año (diaria)", fx(risk.beta1d), "1.00", "La misma idea con datos recientes.")}
       ${row("Beta (Finnhub)", fx(m.beta), "1.00", "Cálculo del proveedor, para comparar.")}
@@ -1001,12 +1044,12 @@ function renderCompany(){
       ${row("Peor caída (5a)", `<span class="down">${pct(risk.maxDD5,0)}</span>`, "", "La mayor baja de un máximo a un mínimo.")}
       ${row("Contra su media de 200 días", `<span class="${cls(risk.vsMA200)}">${pct(risk.vsMA200,1,true)}</span>`, "", "Arriba = tendencia de subida.")}
       </table></div><p class="note">Tasa libre de riesgo ${pct(C.rf,2)} (T-bill 3 meses, ${esc(d.rf?.src||"supuesto")}).</p>`);
-  } else h += `<div class="grid2">`;
+  }
 
   if (f){
     const rd = (x, lo, hi, good, bad, mid) => !ok(x) ? "" : x <= lo ? good : x >= hi ? bad : mid;
     const vrow = (k, v, read) => `<tr><td class="k">${k}</td><td>${v}</td><td class="read">${read||""}</td></tr>`;
-    h += panel("Lo que el negocio te regresa", "rendimientos", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
+    SEC.val += panel("Lo que el negocio te regresa", "rendimientos", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
       ${vrow("Rendimiento de flujo libre", `<span class="${cls(f.fcfYield)}">${pct(f.fcfYield,1)}</span>`, "Flujo libre del año entre el valor en bolsa. Como una «tasa» que genera el negocio. S&P ≈ 3–4%.")}
       ${vrow("Rendimiento de utilidades (EBIT/EV)", pct(f.earnYield,1), "La métrica de Greenblatt: más alto = más barato.")}
       ${vrow("Dividendo", pct(f.divYield,2), (ok(f.payout) ? `Reparte ${pct(f.payout,0)} de su utilidad. ` : "") + (f.divYield > 0 ? `Para ti, ya con la retención de EE. UU. (${pct(taxWh(),0)}${TAX.w8 ? ", con W-8BEN" : ", sin W-8BEN"}): ${pct(f.divYield * (1 - taxWh()),2)}.` : ""))}
@@ -1015,20 +1058,19 @@ function renderCompany(){
       ${vrow("Total al accionista", pct(f.shYield,2), "Dividendo + recompras netas.")}
       </table></div><p class="note">${REF}: cifras redondas para dar contexto, no un objetivo.</p>`);
   }
-  h += `</div>`;
 
-  if (f) h += panel("Valuación por múltiplos", "contra su propia historia y el S&P 500", multiplesHtml(C), "multP");
+  if (f) SEC.val = panel("Valuación por múltiplos", "contra su propia historia y el S&P 500", multiplesHtml(C), "multP") + SEC.val;
 
   // DCF
   if (f && !f.financial && DCF){
-    h += panel("Valuación por flujo descontado (DCF)", "cambia los supuestos y se recalcula", dcfHtml(dv), "dcfP");
+    SEC.val += panel("Valuación por flujo descontado (DCF)", "cambia los supuestos y se recalcula", dcfHtml(dv), "dcfP");
   } else if (f && f.financial){
-    h += panel("Valuación por flujo descontado (DCF)", "", `<p class="note">${esc(d.symbol)} es una empresa financiera (${esc(prof.finnhubIndustry)}). Su «flujo libre» incluye préstamos y depósitos, así que un DCF normal da números sin sentido. Para bancos se usa P/VL contra ROE: un banco con ROE de 15% que cotiza a 1.5× libros es razonable; a 3× es caro.</p>`);
+    SEC.val += panel("Valuación por flujo descontado (DCF)", "", `<p class="note">${esc(d.symbol)} es una empresa financiera (${esc(prof.finnhubIndustry)}). Su «flujo libre» incluye préstamos y depósitos, así que un DCF normal da números sin sentido. Para bancos se usa P/VL contra ROE: un banco con ROE de 15% que cotiza a 1.5× libros es razonable; a 3× es caro.</p>`);
   }
 
   if (f){
     const qrow = (k, v, read) => `<tr><td class="k">${k}</td><td>${v}</td><td class="read">${read||""}</td></tr>`;
-    h += `<div class="grid2">` + panel("Calidad y rentabilidad", `año fiscal ${esc(f.fy)}`, `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
+    SEC.neg += panel("Calidad y rentabilidad", `año fiscal ${esc(f.fy)}`, `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
       ${qrow("ROIC", `<span class="${f.roic>=0.15?"up":f.roic<0.08?"down":""}">${pct(f.roic,1)}</span>`, "Rendimiento sobre todo el capital invertido. Arriba de 15% sostenido sugiere una ventaja competitiva.")}
       ${qrow("ROE", pct(f.roe,1), "Utilidad entre capital de los accionistas. Mucha deuda lo infla.")}
       ${qrow("ROA", pct(f.roa,1), "")}
@@ -1040,8 +1082,8 @@ function renderCompany(){
       ${qrow("Utilidad por acción: 5a", pct(f.eps5,1), "")}
       ${qrow("Flujo libre: 5a", pct(f.fcf5,1), "")}
       ${qrow("Acciones en circulación: 5a", `<span class="${f.shChg5<0?"up":f.shChg5>0.05?"down":""}">${pct(f.shChg5,1,true)}</span>`, f.shChg5<0 ? "Bajan: recompra acciones (bueno para ti)." : f.shChg5>0.05 ? "Suben: diluye a los accionistas." : "")}
-      </table></div>`)
-    + panel("Salud financiera", "", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
+      </table></div>`);
+    SEC.rie += panel("Salud financiera", "", `<div class="scroll"><table class="mt"><tr><th>Métrica</th><th>Valor</th><th class="l">Cómo leerlo</th></tr>
       ${qrow("Deuda total", big(f.debt), "")}
       ${qrow("Efectivo e inversiones", big(f.cash), "")}
       ${qrow("Deuda neta / EBITDA", ok(f.ndEbitda) ? (f.ndEbitda<0 ? "efectivo neto" : f.ndEbitda.toFixed(1)+"×") : "—", "Años de utilidad operativa para pagar la deuda. Abajo de 2× es cómodo; arriba de 4× es mucho.")}
@@ -1051,11 +1093,12 @@ function renderCompany(){
       ${C.pio ? qrow("Piotroski F-score", `<b class="${C.pio.score>=7?"up":C.pio.score<=3?"down":"amb"}">${C.pio.score}/${C.pio.of}</b>`, "9 pruebas de mejora contra el año anterior. 7 o más = sólida; 3 o menos = débil.") : ""}
       ${C.alt ? qrow(C.alt.model === "Z" ? "Altman Z" : "Altman Z''", `<b class="${C.alt.zone==="segura"?"up":C.alt.zone==="peligro"?"down":"amb"}">${C.alt.z.toFixed(2)}</b>`, `Riesgo de quiebra, versión ${C.alt.model === "Z" ? "original (manufactureras)" : "Z'' (no manufactureras)"}. Arriba de ${C.alt.safe} = zona segura; abajo de ${C.alt.danger} = peligro. Hoy: zona ${C.alt.zone}.`) : ""}
       </table></div>
-      ${C.pio ? `<details class="gl"><summary>Ver las pruebas de Piotroski</summary>${C.pio.items.map(i => `<div class="check"><span class="${i.ok?"ok":"no"}">${i.ok?"✓":"✗"}</span><span>${esc(i.name)}</span><span></span></div>`).join("")}</details>` : ""}`) + `</div>`;
+      ${C.pio ? `<details class="gl"><summary>Ver las pruebas de Piotroski</summary>${C.pio.items.map(i => `<div class="check"><span class="${i.ok?"ok":"no"}">${i.ok?"✓":"✗"}</span><span>${esc(i.name)}</span><span></span></div>`).join("")}</details>` : ""}`);
+    SEC.rie = `<div class="grid2">${SEC.rie}</div>`;
 
     // Buffett
     const b = QX.buffett(d.sec, f.mcap, CUR.cons && CUR.cons.equity);
-    h += `<div class="grid2">` + panel("Prueba Buffett", `${b.pass} de ${b.of} reglas`, b.items.map(i => `<div class="check"><span class="${i.ok===true?"ok":i.ok===false?"no":"na"}">${i.ok===true?"✓":i.ok===false?"✗":"·"}</span><span>${esc(i.name)}</span><span class="d">${esc(i.detail)}</span></div>`).join("")
+    SEC.neg += panel("Prueba Buffett", `${b.pass} de ${b.of} reglas`, b.items.map(i => `<div class="check"><span class="${i.ok===true?"ok":i.ok===false?"no":"na"}">${i.ok===true?"✓":i.ok===false?"✗":"·"}</span><span>${esc(i.name)}</span><span class="d">${esc(i.detail)}</span></div>`).join("")
       + `<p class="note">Son las mismas reglas del backtest del 12 de noviembre (el margen de seguridad usa el DCF conservador de ese backtest, no el de arriba): la calidad sola no le ganó al S&P 500 en 10 años, y calidad + margen de seguridad le ganó por ~2% al año pero sin ser estadísticamente significativo. Úsalas como filtro para estudiar, no como señal.${f.financial ? " En bancos la regla de deuda no aplica bien." : ""}</p>`);
 
     // analistas
@@ -1069,13 +1112,13 @@ function renderCompany(){
         + `<p class="note">${tot} analistas, ${esc(rec.period)}. Los analistas suelen ser optimistas: 7 de cada 10 recomendaciones en el mercado son «compra».</p>`;
     } else ah += `<p class="empty">Sin recomendaciones de analistas.</p>`;
     if (nextE) ah += `<div class="check"><span class="amb">◆</span><span>Próximo reporte de resultados</span><span class="d">${esc(nextE.date)}${nextE.epsEstimate!=null ? ` · UPA estimada ${fx(nextE.epsEstimate)}` : ""}</span></div>`;
-    h += panel("Analistas y calendario", "", ah) + `</div>`;
+    SEC.res += panel("Analistas y calendario", "", ah);
 
     // historial
     const ys = f.years;
     if (ys.length){
       const r = (k, fmt) => ys.map(y => `<td>${fmt(f.rows[y][k])}</td>`).join("");
-      h += panel("Historial de 10 años", `10-K · ${esc(d.sec.src||"")}`, `<div class="scroll"><table>
+      SEC.neg += panel("Historial de 10 años", `10-K · ${esc(d.sec.src||"")}`, `<div class="scroll"><table>
         <tr><th>Año fiscal</th>${ys.map(y => `<th>${y}</th>`).join("")}</tr>
         <tr><td class="k">Ventas</td>${r("rev", big)}</tr>
         <tr><td class="k">Utilidad neta</td>${r("ni", big)}</tr>
@@ -1086,8 +1129,10 @@ function renderCompany(){
       </table></div>`);
     }
   } else if (C.isEtf){
-    h += panel("ETF", "", `<p class="note">Un ETF es una canasta de acciones o bonos. Lo que importa es qué índice sigue, su costo anual (busca «expense ratio»; los amplios cuestan 0.03–0.10%) y cómo encaja en tu portafolio. Agrégalo a «Mi portafolio» para ver su efecto en tu beta, Sharpe y diversificación.</p>`);
+    SEC.res += panel("ETF", "", `<p class="note">Un ETF es una canasta de acciones o bonos. Lo que importa es qué índice sigue, su costo anual (busca «expense ratio»; los amplios cuestan 0.03–0.10%) y cómo encaja en tu portafolio. Agrégalo a «Mi portafolio» para ver su efecto en tu beta, Sharpe y diversificación.</p>`);
   }
+  h += `<div class="subtabs" role="tablist" id="subtabs">${SUBS.map(([k, n]) => `<button type="button" role="tab" data-sub="${k}" aria-selected="${k === SUBTAB}">${n}</button>`).join("")}</div>`;
+  for (const [k] of SUBS) h += `<div class="subsec" data-sec="${k}"${k === SUBTAB ? "" : " hidden"}>${SEC[k] || `<p class="empty">Sin datos para esta parte.</p>`}</div>`;
   if (d.errors && d.errors.length) h += `<p class="note">Algunas fuentes no respondieron: ${esc(d.errors.join("; "))}</p>`;
   h += panel("Cómo leer cada métrica", "glosario", glossary());
   h += `<p class="note">Herramienta educativa. Nada de esto es una recomendación de compra o venta. Datos: SEC EDGAR, Finnhub, Alpaca y FRED.</p>`;
@@ -1098,6 +1143,17 @@ function renderCompany(){
   $("bAddPos").onclick = () => { setTab("port"); $("pSym").value = d.symbol; $("pSh").focus(); };
   for (const b of $("rng").querySelectorAll("button")) b.onclick = () => { CH_RANGE = +b.dataset.y; $("chart").innerHTML = chartSvg(d.prices, d.spy, CH_RANGE); $("rng").querySelectorAll("button").forEach(x => x.classList.toggle("on", x===b)); };
   bindDcf();
+  const goSub = (k, scroll) => {
+    SUBTAB = k;
+    for (const b of document.querySelectorAll("#subtabs [data-sub]")) b.setAttribute("aria-selected", b.dataset.sub === k ? "true" : "false");
+    for (const x of document.querySelectorAll("#co .subsec")) x.hidden = x.dataset.sec !== k;
+    if (scroll){ const t = $("subtabs"); if (t.getBoundingClientRect().top < 0 || scroll === "always") t.scrollIntoView({block: "start", behavior: "smooth"}); }
+  };
+  for (const b of document.querySelectorAll("#subtabs [data-sub]")) b.onclick = () => goSub(b.dataset.sub, true);
+  for (const t of document.querySelectorAll("#co .tile[data-go]")){
+    t.onclick = () => goSub(SUBS.some(([k]) => k === t.dataset.go) ? t.dataset.go : "res", "always");
+    t.onkeydown = (e) => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); t.click(); } };
+  }
 }
 
 // ROE, ROA y ROIC en grande, con su historia de 5 años
@@ -1130,7 +1186,7 @@ function dcfHtml(dv){
   const sc = QX.dcfScenarios(p);
   const grid = QX.dcfGrid(p, price);
   const cc = (m) => m==null ? "" : m >= 0.25 ? "c0" : m >= 0 ? "c1" : m >= -0.25 ? "c2" : m >= -0.6 ? "c3" : "c4";
-  const inp = (id, lbl, v, step, unit, hint) => `<div><span class="lbl">${lbl}</span><div class="unit"><input class="in" id="${id}" type="number" step="${step}" value="${v}" aria-label="${lbl} en ${unit === "%" ? "por ciento" : "miles de millones de dólares"}"><em>${unit}</em></div><span class="hint">${hint || ""}</span></div>`;
+  const inp = (id, lbl, v, step, unit, hint) => `<div><span class="lbl">${lbl}</span><div class="unit"><input class="in" id="${id}" type="text" inputmode="decimal" data-step="${step}" value="${v}" aria-label="${lbl} en ${unit === "%" ? "por ciento" : "miles de millones de dólares"}"><em>${unit}</em></div><span class="hint">${hint || ""}</span></div>`;
   const scv = (k, v, s) => `<div class="kpi"><div class="k">${k}</div><div class="v ${v && v.perShare ? (1 - price / v.perShare >= 0.25 ? "up" : 1 - price / v.perShare >= -0.1 ? "amb" : "down") : "mut"}">${v && v.perShare ? money(v.perShare) : "—"}</div><div class="s">${s}</div></div>`;
   return `<div class="dcfin">
       ${inp("dRev", "Ventas base", ((p.rev0||0)/1e9).toFixed(p.rev0 < 1e10 ? 3 : 1), "any", "mil M", p.rev0 ? "= " + big(p.rev0) : "")}
@@ -1178,7 +1234,7 @@ function bindDcf(){
   if (!$("dRev")) return;
   const ids = ["dRev","dM","dG","dR","dGt"];
   const upd = () => {
-    const n = (id) => parseFloat($(id).value);
+    const n = (id) => parseFloat(String($(id).value).replace(",", "."));
     if (ids.some(id => !isFinite(n(id)))) return;
     DCF = {...DCF, rev0: n("dRev")*1e9, margin: n("dM")/100, g: n("dG")/100, r: n("dR")/100, gt: n("dGt")/100};
     const keep = document.activeElement && document.activeElement.id;
@@ -1441,7 +1497,7 @@ function initProfile(){
 }
 function badge(){
   const b = $("pBadge");
-  b.hidden = false;
+  b.hidden = !EV && !store.get("fa_banner_off", false);   // sin perfil, el aviso de abajo ya invita a contestarlo
   b.textContent = EV ? (EV.noQuiz ? "Ejemplo: " : "Perfil: ") + PLABEL(EV.profile) : "Contesta tu perfil";
   b.title = EV ? "Tu perfil de inversionista (toca para verlo)" : "Contesta el cuestionario de perfil";
   const pf = $("profFrom");
@@ -1449,11 +1505,12 @@ function badge(){
 }
 $("pBadge").onclick = () => setTab("perfil");
 $("pfBannerGo").onclick = () => setTab("perfil");
+$("pfBannerX").onclick = () => { store.set("fa_banner_off", true); $("pfBanner").hidden = true; badge(); };
 $("profFrom").onclick = (e) => { e.preventDefault(); setTab("perfil"); };
 
 // Ajuste de una acción (Buscar) al perfil: el rango de beta es para el portafolio completo
 function profileFit(b){
-  if (!ok(b) || !SET.profile) return "";
+  if (!ok(b) || !SET.profile || !EV) return "";
   const P = QX.PROFILES[SET.profile]; if (!P) return "";
   if (b > P.beta[1] + 0.2) return ` Para tu perfil ${P.label} (beta de portafolio ${P.beta[0]}–${P.beta[1]}) es más movida de lo que te toca: si la compras, que pese poco (máx. ${pct(P.maxStock,0)}).`;
   if (b < P.beta[0]) return ` Más tranquila que el rango de tu perfil ${P.label}.`;
