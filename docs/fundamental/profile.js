@@ -459,7 +459,7 @@
     const infl = opts.inflation ?? REAL.inflation, isr = opts.isr ?? REAL.isr, deflate = Math.pow(1 + infl, years);
     // ISR: por casa de bolsa mexicana (SIC) es 10% sobre la ganancia actualizada por inflación (el costo se actualiza
     // con el INPC); con broker extranjero se acumula a tu tasa (opts.isr) sobre la ganancia nominal en pesos.
-    const isrMode = opts.isrMode === "ext" ? "ext" : "sic";
+    const isrMode = opts.isrMode === "ext" ? "ext" : "sic", goal = num0(opts.goal);
     let basisIdx = init * deflate;
     for (let t = 1; t <= T; t++) basisIdx += add * Math.pow(1 + infl, (T - t) / 12);
     const taxBase = isrMode === "sic" ? basisIdx : contributed;
@@ -490,7 +490,29 @@
              probBelow: below / N, probDD30: lostHalf / N, expRet: expGross - feeW, expGross, fee: feeW, paths: N, method: boot ? "bootstrap" : "normal", months: boot ? H.length : 0,
              withholding: wh, isrMode,
              real: { p10: pct(nets, 0.1), p50: pct(nets, 0.5), p90: pct(nets, 0.9), inflation: infl, isr, contributedReal: contribReal,
-                     probBelowReal: nets.filter((x) => x < contribReal).length / N } };
+                     probBelowReal: nets.filter((x) => x < contribReal).length / N },
+             goal: goal > 0 ? goal : null, probGoal: goal > 0 ? nets.filter((x) => x >= goal).length / N : null };
+  }
+
+  // Meta con fecha: ¿cuánto hay que aportar cada mes para llegar a la meta (en dinero de hoy, después de ISR) en el
+  // `target` de los escenarios (80% por omisión)? Usa los mismos escenarios (misma semilla) para cada aporte, así la
+  // probabilidad sólo sube con el aporte y basta una búsqueda binaria. Devuelve null si la meta no aplica.
+  function goalPlan(seriesMap, weights, opts) {
+    const goal = num0(opts.goal), target = opts.target || 0.8;
+    if (!(goal > 0)) return null;
+    const run = (add) => monteCarlo(seriesMap, weights, { ...opts, monthly: add, paths: opts.searchPaths || 500 }).probGoal;
+    const T = (opts.years || 10) * 12;
+    if (run(0) >= target) return { goal, target, monthly: 0, already: true };
+    let lo = 0, hi = Math.max(50, goal / T), cap = goal * 2;   // tope de seguridad: nunca debería llegar
+    while (run(hi) < target) { lo = hi; hi *= 2; if (hi > cap) return { goal, target, monthly: null, tooFar: true }; }
+    for (let k = 0; k < 14 && hi - lo > 5; k++) { const mid = (lo + hi) / 2; if (run(mid) >= target) hi = mid; else lo = mid; }
+    const step = hi < 200 ? 5 : hi < 2000 ? 10 : 50;
+    return { goal, target, monthly: Math.ceil(hi / step) * step, already: false };
+  }
+
+  // Costo anual del portafolio: comisión (expense ratio) de cada ETF por su peso
+  function costOf(weights) {
+    return Object.entries(weights).reduce((s, [k, w]) => s + w * (TER[k] ?? 0.002), 0);
   }
 
   // Pesos actuales por clase de activo contra la mezcla del portafolio recomendado
@@ -514,6 +536,6 @@
     return ((now == null ? Date.now() : now) - last) / 864e5 > REVIEW_DAYS;
   }
 
-  const QXP = { SECTIONS, QUESTIONS, PROFILE_ORDER, PROFILE_TEXT, PROFILE_INFO, REVIEW_DAYS, profileTable, needsReview, MIX, ASSET, NAMES, KIND, EXPECTED, TER, REAL, DIVY, evaluate, withProfile, missing, buildPortfolios, referenceWeights, monthly, backtest, monteCarlo, mixOf };
+  const QXP = { SECTIONS, QUESTIONS, PROFILE_ORDER, PROFILE_TEXT, PROFILE_INFO, REVIEW_DAYS, profileTable, needsReview, MIX, ASSET, NAMES, KIND, EXPECTED, TER, REAL, DIVY, evaluate, withProfile, missing, buildPortfolios, referenceWeights, monthly, backtest, monteCarlo, goalPlan, costOf, mixOf };
   if (typeof module !== "undefined" && module.exports) module.exports = QXP; else root.QXP = QXP;
 })(typeof self !== "undefined" ? self : this);
