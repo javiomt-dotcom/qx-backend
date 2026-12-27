@@ -250,6 +250,16 @@ details.reg li{margin:6px 0;font-size:12.5px;line-height:1.45;color:var(--muted)
 .eqbig small{font-size:12px;font-weight:400;color:var(--muted);margin-left:6px}
 @media (max-width:960px){.cards{grid-template-columns:minmax(0,1fr)}}
 .card.sel{border-color:var(--amber)}
+.cmp td,.cmp th{white-space:nowrap}
+.cmp tr.on td{background:var(--panel-2)}
+.cmp td.k{white-space:normal;min-width:150px}
+.cmp .btn.sm{padding:4px 10px;min-height:32px}
+.cmpC{display:none}
+.cmpC .cr{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cmpC .cr.on{background:var(--panel-2);margin:0 -8px;padding:9px 8px}
+.cmpC .cr>div{flex:1;min-width:0}.cmpC .cr b{font-weight:600}.cmpC .cr .s{font-size:13px;color:var(--muted);margin-top:2px}
+@media (max-width:600px){.cmpT{display:none}.cmpC{display:block}}
+.goalk .v{font-size:22px}
 .stack{display:flex;height:12px;border-radius:2px;overflow:hidden;margin-top:6px;background:var(--rule-soft)}
 .stack i{display:block;height:100%}
 .card td{padding:4px 5px}
@@ -1518,6 +1528,9 @@ let SIMD = null, SIMKEY = "", SIMERR = "", SIMIN = null, simBusy = false;
 // sobre la ganancia actualizada por inflación); "ext" = broker extranjero (se acumula a tu tasa). w8 = firmó el W-8BEN.
 let TAX = (() => { try { return {mode: "sic", rate: 0.30, w8: true, ...JSON.parse(localStorage.getItem("qx_tax") || "{}")}; } catch { return {mode: "sic", rate: 0.30, w8: true}; } })();
 const saveTax = () => { try { localStorage.setItem("qx_tax", JSON.stringify(TAX)); } catch {} };
+// Meta con fecha (opcional): monto en dólares de hoy, después de ISR. El plazo es «Años hacia adelante». Sólo en este dispositivo.
+let GOAL = (() => { try { return {amount: 0, ...JSON.parse(localStorage.getItem("qx_goal") || "{}")}; } catch { return {amount: 0}; } })();
+const saveGoal = () => { try { localStorage.setItem("qx_goal", JSON.stringify(GOAL)); } catch {} };
 const taxIsr = () => TAX.mode === "ext" ? TAX.rate : 0.10;
 const taxWh = () => TAX.w8 ? QX.WITHHOLD.w8 : QX.WITHHOLD.none;
 const PLABEL = (p) => QX.PROFILES[p]?.label || p;
@@ -1770,18 +1783,20 @@ function renderResult(){
   h += `<div class="p" style="border:0;background:none"><div class="ph" style="background:none;border:0;padding:8px 0 0"><h2>${PFS.length} portafolios modelo para tu perfil</h2><small>montos para ${money(SIMIN.amount,0)}</small></div></div>`;
   const REF = QXP.referenceWeights(ev, SET.answers || ANS || {});
   h += `<div class="honest"><b>Antes de elegir:</b> probamos 30 fondos reales (valor, calidad, momentum, baja volatilidad, multifactor, peso igual) contra el S&P 500 desde que existe cada uno, y ninguno le ganó con significancia estadística. Por eso el núcleo de todos los portafolios son índices baratos. Tu meta realista no es el S&P 500 solo, sino <b>tu referencia</b>: la misma mezcla de tu perfil hecha sólo con índices (${Object.entries(REF).sort((a, b) => b[1] - a[1]).map(([s, w]) => pct(w,0) + " " + s).join(" + ")}).${ev.profile === "agresivo" ? " Tu perfil va 100% en acciones: el portafolio Pegado al S&P 500 es el S&P 500 mismo. Para intentar quedar arriba está el portafolio 5 (apuesta con Nasdaq): desde 2016 rindió más, pero con caídas más grandes y sin ventaja estadísticamente segura." : ev.profile === "crecimiento" ? " Con 15–20% en bonos y oro, rendir menos que el S&P 500 en años buenos es lo esperado (desde 2016 unos 2 puntos al año menos); a cambio cae menos en crisis fuertes (en 2008, -42% contra -51% del S&P 500). Para intentar quedar arriba está el portafolio 5 (apuesta con Nasdaq), con más riesgo." : " Con bonos en la mezcla, rendir menos que el S&P 500 en años buenos es lo esperado; a cambio, las caídas son más chicas."}</div>`;
-  h += `<div class="cards">` + PFS.map((p, i) => `<div class="p card${i === PSEL ? " sel" : ""}"><div class="ph"><h2>${i+1}. ${esc(p.name)}${p.rec ? ` <span class="tagm">el más simple</span>` : ""}${p.bet ? ` <span class="tagm" style="background:var(--amber);color:#000">apuesta</span>` : ""}</h2><small>${esc(p.tag)}</small></div><div class="pb">
+  h += `<div class="p"><div class="ph"><h2>Compara los portafolios</h2><small>toca uno para verlo completo y simularlo</small></div><div class="pb" id="cmpOut">${cmpHtml(null)}</div></div>`;
+  h += `<div class="cards" id="pfCard">` + [PFS[PSEL]].map((p) => { const i = PSEL; return `<div class="p card sel"><div class="ph"><h2>${i+1}. ${esc(p.name)}${p.rec ? ` <span class="tagm">el más simple</span>` : ""}${p.bet ? ` <span class="tagm" style="background:var(--amber);color:#000">apuesta</span>` : ""}</h2><small>${esc(p.tag)}</small></div><div class="pb">
       <div class="eqbig">${pct(p.mix.eq,0)}<small>en acciones${p.w.VOO ? ` · ${pct(p.w.VOO,0)} directo en el S&P 500` : ""}</small></div>
       ${stackHtml(p.mix)}
       <table style="margin-top:6px">${Object.entries(p.w).sort((a, b) => b[1] - a[1]).map(([s, w]) => `<tr><td><a class="sym" href="#${s}" data-an="${s}">${s}</a><span class="sub">${esc(QXP.NAMES[s] || "")}</span></td><td class="wp">${pct(w,0)}</td><td class="mut">${money(w * SIMIN.amount,0)}</td></tr>`).join("")}</table>
       <p class="note">${esc(p.why)}</p>
-      <button class="btn sm ${i === PSEL ? "pri" : ""}" data-pick="${i}" style="margin-top:8px">${i === PSEL ? "Es el que simulo" : "Simular este"}</button></div></div>`).join("") + `</div>`;
+      <p class="note mut" style="margin-top:8px">Es el que se simula abajo. Para ver otro, tócalo en la tabla de arriba.</p></div></div>`; }).join("") + `</div>`;
 
   h += `<div class="p"><div class="ph"><h2>Simulación: ${esc(PFS[PSEL].name)}</h2><small>en dólares, dividendos reinvertidos, rebalanceo mensual</small></div><div class="pb">
       <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))">
         <div><span class="lbl">Inversión inicial (USD)</span><input class="in" id="sAmt" inputmode="decimal" value="${SIMIN.amount}"></div>
         <div><span class="lbl">Aporte cada mes (USD)</span><input class="in" id="sMon" inputmode="decimal" value="${SIMIN.monthly}"></div>
-        <div><span class="lbl">Años hacia adelante</span><select class="in" id="sYrs">${[1,3,5,10,15,20,25,30].map(y => `<option value="${y}"${y === SIMIN.years ? " selected" : ""}>${y}</option>`).join("")}</select></div>
+        <div><span class="lbl">${(SET.answers || ANS || {}).o1 === 4 ? "Tu meta (casa, retiro, estudios), en dólares de hoy" : "Meta en dólares de hoy (opcional)"}</span><input class="in" id="sGoal" inputmode="decimal" placeholder="ej. 50000" value="${GOAL.amount > 0 ? GOAL.amount : ""}"></div>
+        <div><span class="lbl">Años hacia adelante (plazo de la meta)</span><select class="in" id="sYrs">${[1,3,5,10,15,20,25,30].map(y => `<option value="${y}"${y === SIMIN.years ? " selected" : ""}>${y}</option>`).join("")}</select></div>
         <div><span class="lbl">Cómo inviertes</span><select class="in" id="sTax"><option value="sic"${TAX.mode === "sic" ? " selected" : ""}>Casa de bolsa mexicana (SIC)</option><option value="ext"${TAX.mode === "ext" ? " selected" : ""}>Broker extranjero (IBKR, Schwab…)</option></select></div>
         <div${TAX.mode === "ext" ? "" : ' style="display:none"'} id="sRateW"><span class="lbl">Tu tasa de ISR</span><select class="in" id="sRate">${[0.1,0.2,0.3,0.35].map(r => `<option value="${r}"${r === TAX.rate ? " selected" : ""}>${Math.round(r*100)}%</option>`).join("")}</select></div>
         <div><span class="lbl">¿Firmaste el W-8BEN?</span><select class="in" id="sW8"><option value="1"${TAX.w8 ? " selected" : ""}>Sí (retienen 10% de dividendos)</option><option value="0"${TAX.w8 ? "" : " selected"}>No o no sé (retienen 30%)</option></select></div>
@@ -1793,21 +1808,60 @@ function renderResult(){
   $("perfOut").onclick = null;
   bindResultCommon(ev);
   for (const a of $("perfOut").querySelectorAll("[data-an]")) a.onclick = (e) => { e.preventDefault(); analyze(a.dataset.an); };
-  for (const b of $("perfOut").querySelectorAll("[data-pick]")) b.onclick = async () => {
-    PSEL = +b.dataset.pick; SET.chosen_portfolio = PFS[PSEL].id;
-    sb.from("fa_settings").update({chosen_portfolio: PFS[PSEL].id}).eq("user_id", USER.id).then(() => {});
-    readSimInputs(); renderResult();
-    $("simOut")?.scrollIntoView({behavior: "smooth", block: "start"});
-  };
+  $("cmpOut").onclick = (e) => { const b = e.target.closest("[data-pick]"); if (b) pickPortfolio(+b.dataset.pick); };
   $("sGo").onclick = () => { readSimInputs(); renderResult(); };
   $("sTax").onchange = () => { $("sRateW").style.display = $("sTax").value === "ext" ? "" : "none"; };
   const syms = [...new Set(["SPY", "BIL", ...Object.keys(REF), ...PFS.flatMap(p => Object.keys(p.w))])].sort();
   if (SIMD && SIMKEY === syms.join(",")) renderSim(); else loadSim(syms);
 }
+function pickPortfolio(i){
+  if (!PFS || !PFS[i]) return;
+  PSEL = i; SET.chosen_portfolio = PFS[PSEL].id;
+  sb.from("fa_settings").update({chosen_portfolio: PFS[PSEL].id}).eq("user_id", USER.id).then(() => {});
+  readSimInputs(); renderResult();
+  $("pfCard")?.scrollIntoView({behavior: "smooth", block: "start"});
+}
+// Tabla para comparar los portafolios lado a lado. Sin precios (st = null) muestra sólo lo que no depende de ellos.
+function cmpHtml(st){
+  const dash = `<span class="mut">…</span>`, goal = st?.goal;
+  const ym = (m) => m ? m.slice(0, 4) : "";
+  const row = (name, w, mix, b, mc, i, extra) => `<tr class="${i === PSEL ? "on" : ""}">
+    <td class="k">${name}${extra || ""}</td>
+    <td>${pct(mix.eq,0)}</td>
+    <td class="hide-s">${Object.keys(w).length}</td>
+    <td class="hide-s">${pct(QXP.costOf(w),2)}</td>
+    <td>${st ? (b ? `<span class="${cls(b.cagr)}">${pct(b.cagr,1,true)}</span>` : "—") : dash}</td>
+    <td>${st ? (b ? `<span class="down">${pct(b.maxDD,0)}</span>` : "—") : dash}</td>
+    <td class="hide-s">${st ? (b ? fx(b.sharpe) : "—") : dash}</td>
+    <td class="hide-s">${st ? (mc ? pct(mc.expRet,1) : "—") : dash}</td>
+    ${goal ? `<td>${mc && mc.probGoal != null ? `<b>${pct(mc.probGoal,0)}</b>` : "—"}</td>` : ""}
+    <td>${i == null ? "" : i === PSEL ? `<span class="mut" style="font-size:12px">viendo</span>` : `<button class="btn sm" data-pick="${i}">Ver</button>`}</td></tr>`;
+  const mixOfW = (w) => { const m = {eq: 0, bond: 0, cash: 0, gold: 0}; for (const [k, v] of Object.entries(w)) m[QXP.KIND[QXP.ASSET[k] || "us"]] += v; return m; };
+  const REFW = QXP.referenceWeights(EV, SET.answers || ANS || {});
+  let h = `<div class="scroll cmpT"><table class="cmp"><tr><th>Portafolio</th><th title="Parte en acciones">Acciones</th><th class="hide-s" title="Cuántos ETFs tienes que comprar">Fondos</th><th class="hide-s" title="Comisión anual de los ETFs (expense ratio), por su peso">Costo al año</th>
+    <th title="Historia real con rebalanceo mensual${st?.start ? " desde " + ym(st.start) : ""}">Rend. anual${st?.start ? " desde " + ym(st.start) : ""}</th><th title="La peor caída de punta a fondo en esa historia">Peor caída</th><th class="hide-s" title="Rendimiento extra sobre T-bills por unidad de riesgo">Sharpe</th>
+    <th class="hide-s" title="Supuesto a futuro (más bajo que la última década, a propósito), ya sin comisiones ni retención de dividendos">Esperado a futuro</th>
+    ${goal ? `<th title="Escenarios que terminan con tu meta o más, en dinero de hoy y después de ISR">Llegar a tu meta</th>` : ""}<th></th></tr>`;
+  h += PFS.map((p, i) => row(`${i+1}. ${esc(p.name)}${p.rec ? ` <span class="tagm">el más simple</span>` : ""}${p.bet ? ` <span class="tagm" style="background:var(--amber);color:#000">apuesta</span>` : ""}`, p.w, p.mix, st?.bts[i], st?.mcs[i], i)).join("");
+  h += row(`<span class="mut">Tu referencia (${esc(Object.entries(REFW).map(([s, w]) => pct(w,0) + " " + s).join(" / "))})</span>`, REFW, mixOfW(REFW), st?.ref, st?.mcRef, null);
+  h += row(`<span class="mut">Sólo S&P 500 (VOO)</span>`, {VOO: 1}, {eq: 1, bond: 0, cash: 0, gold: 0}, st?.spy, st?.mcSpy, null);
+  h += `</table></div>`;
+  // En teléfono: una fila apilada por portafolio en vez de la tabla ancha
+  const crow = (name, w, mix, b, mc, i) => `<div class="cr${i === PSEL ? " on" : ""}"><div><b>${name}</b><div class="s">${pct(mix.eq,0)} acciones · ${Object.keys(w).length} fondo${Object.keys(w).length > 1 ? "s" : ""} · costo ${pct(QXP.costOf(w),2)}</div>
+    <div class="s">${st ? (b ? `Rend. <span class="${cls(b.cagr)}">${pct(b.cagr,1,true)}</span> al año · caída <span class="down">${pct(b.maxDD,0)}</span>` : "sin historia") : "cargando…"}${goal && mc && mc.probGoal != null ? ` · meta <b>${pct(mc.probGoal,0)}</b>` : ""}</div></div>
+    ${i == null ? "" : i === PSEL ? `<span class="mut" style="font-size:12px">viendo</span>` : `<button class="btn sm" data-pick="${i}">Ver</button>`}</div>`;
+  h += `<div class="cmpC">` + PFS.map((p, i) => crow(`${i+1}. ${esc(p.name)}${p.bet ? ` <span class="tagm" style="background:var(--amber);color:#000">apuesta</span>` : ""}`, p.w, p.mix, st?.bts[i], st?.mcs[i], i)).join("")
+    + crow(`<span class="mut">Tu referencia</span>`, REFW, mixOfW(REFW), st?.ref, st?.mcRef, null)
+    + crow(`<span class="mut">Sólo S&P 500</span>`, {VOO: 1}, {eq: 1, bond: 0, cash: 0, gold: 0}, st?.spy, st?.mcSpy, null) + `</div>`;
+  h += st ? `<p class="note">Rendimiento, peor caída y Sharpe son historia real${st.start ? " desde " + esc(st.start.slice(0, 7)) : ""} con tus montos; «esperado a futuro» es el supuesto de la simulación, no un pronóstico.${goal ? ` «Llegar a tu meta» es la parte de 2,000 escenarios que termina con ${money(goal,0)} o más en ${SIMIN.years} año${SIMIN.years > 1 ? "s" : ""}, en dinero de hoy y después de ISR, con tus aportes actuales.` : " Escribe una meta en la simulación de abajo y aquí verás la probabilidad de llegar con cada portafolio."} Más acciones suele dar más rendimiento esperado y caídas más grandes: no hay uno «mejor» para todos, sino el que puedas mantener.</p>`
+    : `<p class="note mut"><span class="spin"></span>Bajando precios para llenar la tabla…</p>`;
+  return h;
+}
 function readSimInputs(){
   if (!$("sAmt")) return;
   const a = parseFloat($("sAmt").value.replace(/[^0-9.]/g, "")), m = parseFloat($("sMon").value.replace(/[^0-9.]/g, ""));
   SIMIN = {amount: a > 0 ? a : 10000, monthly: m >= 0 ? m : 0, years: +$("sYrs").value || 10};
+  if ($("sGoal")){ const g = parseFloat($("sGoal").value.replace(/[^0-9.]/g, "")); GOAL = {amount: g > 0 ? g : 0}; saveGoal(); }
   if ($("sTax")){ TAX = {mode: $("sTax").value, rate: +$("sRate").value || 0.30, w8: $("sW8").value === "1"}; saveTax(); }
 }
 async function loadSim(syms){
@@ -1848,6 +1902,12 @@ function renderSim(){
   // la referencia con las mismas fechas que el portafolio elegido
   const refAt = ref && bt ? new Map(ref.path.map(x => [x.m, x.v])) : null;
   const rf = SIMD.rf?.t3m ?? 0.04;
+  const mcOpts = {years: SIMIN.years, initial: o.initial, monthly: o.monthly, rf, seed: 7, isrMode: TAX.mode, isr: taxIsr(), withholding: taxWh(), goal: GOAL.amount};
+  const quick = (w) => QXP.monteCarlo(SIMD.series, w, {...mcOpts, paths: 2000});
+  const REFW = QXP.referenceWeights(EV, SET.answers || ANS || {});
+  const mcs = PFS.map(x => quick(x.w));        // mismos escenarios que la simulación de abajo: los números cuadran
+  if ($("cmpOut")) $("cmpOut").innerHTML = cmpHtml({bts, spy, ref, start: bt?.start, goal: GOAL.amount > 0 ? GOAL.amount : null,
+    mcs, mcRef: quick(REFW), mcSpy: quick({VOO: 1})});
   const kpi = (k, v, s, c = "") => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${s || ""}</div></div>`;
   let h = "";
   if (bt){
@@ -1870,21 +1930,29 @@ function renderSim(){
       </div>` : ""}
       ${svgChart(bt.path.map(x => x.m), [{v: bt.path.map(x => x.contrib), color:"#8e98a2", w:1.2, dash:"4 4"}, {v: bt.path.map(x => x.vs), color:"#8fa9cc", w:1.3}, ...(refAt && bt.path.every(x => refAt.has(x.m)) ? [{v: bt.path.map(x => refAt.get(x.m)), color:"#b39ddb", w:1.3, dash:"6 3"}] : []), {v: bt.path.map(x => x.v), color:"#e08a57", w:2}], null, kmoney)}
       <div class="legend"><span><i style="background:#e08a57"></i>${esc(p.name)}</span><span><i style="background:#b39ddb"></i>Tu referencia</span><span><i style="background:#8fa9cc"></i>Sólo S&P 500</span><span><i style="background:#8e98a2"></i>Lo que aportaste</span></div>
-      <div class="scroll" style="margin-top:10px"><table><tr><th>Portafolio</th><th>Desde</th><th>Rend. anual</th><th>% de la ganancia del S&P</th><th>Volatilidad</th><th>Sharpe</th><th>Peor caída</th><th>Peor año</th><th>Terminarías con</th></tr>
-        ${bts.map((b, i) => b ? `<tr${i === PSEL ? ' style="background:var(--panel-2)"' : ""}><td class="k">${i+1}. ${esc(PFS[i].name)}</td><td class="mut">${ym(b.start)}</td><td class="${cls(b.cagr)}">${pct(b.cagr,1,true)}</td><td class="wp" style="text-align:left">${spy ? pct(gainShare(b, spy),0) : "—"}</td><td>${pct(b.vol,1)}</td><td>${fx(b.sharpe)}</td><td class="down">${pct(b.maxDD,1)}</td><td>${pct(b.worstYear.r,1,true)} <span class="mut">${b.worstYear.y}</span></td><td>${money(b.final,0)}</td></tr>` : "").join("")}
-        ${ref ? `<tr><td class="k mut">Tu referencia (${esc(Object.entries(QXP.referenceWeights(EV, SET.answers || ANS || {})).map(([s, w]) => pct(w,0) + " " + s).join(" / "))})</td><td class="mut">${ym(ref.start)}</td><td>${pct(ref.cagr,1,true)}</td><td class="mut">${spy ? pct(gainShare(ref, spy),0) : "—"}</td><td>${pct(ref.vol,1)}</td><td>${fx(ref.sharpe)}</td><td class="down">${pct(ref.maxDD,1)}</td><td>${pct(ref.worstYear.r,1,true)} <span class="mut">${ref.worstYear.y}</span></td><td>${money(ref.final,0)}</td></tr>` : ""}
-        ${spy ? `<tr><td class="k mut">Sólo S&P 500 (SPY)</td><td class="mut">${ym(spy.start)}</td><td>${pct(spy.cagr,1,true)}</td><td class="mut">100%</td><td>${pct(spy.vol,1)}</td><td>${fx(spy.sharpe)}</td><td class="down">${pct(spy.maxDD,1)}</td><td>${pct(spy.worstYear.r,1,true)} <span class="mut">${spy.worstYear.y}</span></td><td>${money(spy.final,0)}</td></tr>` : ""}
-      </table></div>
       <p class="note"><b>¿Por qué no queda igual que el S&P 500?</b> Porque tiene ${pct(1 - p.mix.eq,0)} en bonos, efectivo y oro, que suben menos en años buenos pero amortiguan las caídas. El portafolio «Pegado al S&P 500» es lo más cerca que se puede estar con tu perfil; para acercarte más hay que subir de perfil (más acciones) y aceptar caídas más grandes. No ajustamos las mezclas para que «salgan bien» en esta gráfica: eso sólo funcionaría hacia atrás.</p>
       <p class="note">Cómo leerlo: si un portafolio queda arriba de <b>tu referencia</b>, sus piezas extra (USMV, JQUA, emergentes, oro…) ayudaron; si queda abajo, habría sido mejor la mezcla simple. Diez años es poco para separar suerte de habilidad.</p>
       <p class="note">Ojo: 2016–2026 fue una década excepcional para la bolsa de EE. UU. (el S&P 500 rindió más de 12% al año, contra ~10% de su promedio histórico) y por eso casi cualquier portafolio con más bonos se ve «peor» aquí. El S&P 500 solo tuvo caídas de ${pct(spy?.maxDD,0)}; la pregunta importante es si tú las habrías aguantado sin vender. Si un ETF todavía no existía, su peso se repartió entre los demás. Los precios ya traen descontada la comisión de cada ETF, pero no la de tu broker, impuestos ni inflación.</p>`;
   } else h += `<p class="empty">No hay suficiente historia de precios para estos ETFs.</p>`;
 
-  const mc = QXP.monteCarlo(SIMD.series, p.w, {years: SIMIN.years, initial: o.initial, monthly: o.monthly, rf, paths: 2000, seed: 7,
-    isrMode: TAX.mode, isr: taxIsr(), withholding: taxWh()});
+  const mc = mcs[PSEL];
+  const plan = GOAL.amount > 0 ? QXP.goalPlan(SIMD.series, p.w, mcOpts) : null;
   const usdmxn = SIMD.rf?.usdmxn;
   const mxn = (x) => usdmxn && ok(x) ? `≈ ${money(x * usdmxn, 0)} pesos de hoy` : "en dólares de hoy";
   const yl = mc.bands.map(b => b.y === 0 ? "hoy" : `año ${b.y}`);
+  if (plan){
+    const yrs = `${SIMIN.years} año${SIMIN.years > 1 ? "s" : ""}`, pg = mc.probGoal;
+    const need = plan.already ? "$0" : plan.monthly != null ? money(plan.monthly,0) : "—";
+    const needSub = plan.already ? `ya llegas sin aportar, en 8 de cada 10 escenarios` : plan.monthly != null ? (plan.monthly <= o.monthly ? `al mes; ya aportas ${money(o.monthly,0)}: vas bien` : `al mes (hoy aportas ${money(o.monthly,0)})`) : "";
+    h += `<div class="lbl" style="margin-top:16px">Tu meta: ${money(plan.goal,0)} en dinero de hoy, en ${yrs}</div>
+    <div class="kpis goalk">
+      ${kpi("Prob. de llegar", pct(pg,0), "con tus aportes de hoy (" + money(o.monthly,0) + " al mes)", pg >= 0.8 ? "up" : pg < 0.5 ? "down" : "amb")}
+      ${kpi("Aporte para 80%", need, needSub, plan.already || (plan.monthly != null && plan.monthly <= o.monthly) ? "up" : "")}
+      ${kpi("Caso típico", pct(mc.real.p50 / plan.goal,0), "de la meta (" + money(mc.real.p50,0) + " de hoy)", mc.real.p50 >= plan.goal ? "up" : "")}
+      ${kpi("Caso malo", pct(mc.real.p10 / plan.goal,0), "de la meta; 1 de cada 10 termina peor", mc.real.p10 >= plan.goal ? "up" : "down")}
+    </div>
+    <p class="note">La meta se mide en <b>dinero de hoy y después de ISR</b>, con los mismos supuestos de abajo (rendimientos bajos a propósito, comisiones, retención e inflación de ${pct(mc.real.inflation,1)}). ${pg < 0.5 ? "Con menos de 50% de probabilidad, las palancas son aportar más, darle más años o bajar la meta; subir el riesgo también sube la probabilidad de quedarte corto en un mal escenario." : "Si te acercas a la fecha, conviene ir bajando el riesgo para no depender de un buen último año."} Es un cálculo educativo con supuestos, no una promesa: revísalo cada año.</p>`;
+  }
   h += `<div class="lbl" style="margin-top:16px">Qué podría pasar en los próximos ${SIMIN.years} año${SIMIN.years > 1 ? "s" : ""} (2,000 escenarios)</div>
     <div class="kpis">
       ${kpi("Escenario malo", money(mc.p10,0), "1 de cada 10 termina peor", cls(mc.p10 - mc.contributed))}
@@ -1900,8 +1968,8 @@ function renderSim(){
       ${kpi("Escenario bueno", money(mc.real.p90,0), mxn(mc.real.p90), "up")}
       ${kpi("Lo aportado, en dinero de hoy", money(mc.real.contributedReal,0), "la inflación le quita poder de compra")}
     </div>
-    ${svgChart(yl, [{v: mc.bands.map(b => o.initial + o.monthly * 12 * b.y), color:"#8e98a2", w:1.2, dash:"4 4"}, {v: mc.bands.map(b => b.p50), color:"#e08a57", w:2}, {v: mc.bands.map(b => b.p10), color:"#f2676b", w:1.1}, {v: mc.bands.map(b => b.p90), color:"#4fc79f", w:1.1}], {lo: mc.bands.map(b => b.p10), hi: mc.bands.map(b => b.p90), color:"#e08a57"}, kmoney)}
-    <div class="legend" style="flex-wrap:wrap"><span><i style="background:#4fc79f"></i>Bueno (90)</span><span><i style="background:#e08a57"></i>Típico (50)</span><span><i style="background:#f2676b"></i>Malo (10)</span><span><i style="background:#8e98a2"></i>Lo aportado</span></div>
+    ${svgChart(yl, [{v: mc.bands.map(b => o.initial + o.monthly * 12 * b.y), color:"#8e98a2", w:1.2, dash:"4 4"}, ...(plan ? [{v: mc.bands.map(b => plan.goal * Math.pow(1 + mc.real.inflation, b.y)), color:"#e2c15b", w:1.3, dash:"2 4"}] : []), {v: mc.bands.map(b => b.p50), color:"#e08a57", w:2}, {v: mc.bands.map(b => b.p10), color:"#f2676b", w:1.1}, {v: mc.bands.map(b => b.p90), color:"#4fc79f", w:1.1}], {lo: mc.bands.map(b => b.p10), hi: mc.bands.map(b => b.p90), color:"#e08a57"}, kmoney)}
+    <div class="legend" style="flex-wrap:wrap"><span><i style="background:#4fc79f"></i>Bueno (90)</span><span><i style="background:#e08a57"></i>Típico (50)</span><span><i style="background:#f2676b"></i>Malo (10)</span><span><i style="background:#8e98a2"></i>Lo aportado</span>${plan ? `<span><i style="background:#e2c15b"></i>Tu meta con inflación (antes de ISR)</span>` : ""}</div>
     <p class="note">Cómo se calcula: ${mc.method === "bootstrap" ? `cada escenario toma meses reales de la historia (${mc.months} meses desde 2016, todos los ETFs del mismo mes juntos), así incluye las caídas fuertes como marzo de 2020 tal como pasaron,` : "cada ETF se mueve con su volatilidad y su correlación reales desde 2016,"} pero con rendimientos esperados más bajos que los de la última década, a propósito: acciones de EE. UU. 6.5% al año, internacionales 7%, emergentes 7.5%, bonos 4.3%, oro 4% y efectivo a la tasa de hoy (${pct(rf,1)}). A eso se le resta la comisión anual de cada ETF y lo que retienen de dividendos (${pct(mc.fee,2)} en total para este portafolio), así que supone ${pct(mc.expRet,1)} al año antes de inflación. Son escenarios para entender el rango posible, no un pronóstico: la realidad puede salir fuera de la banda.</p>
     <p class="note"><b>«Lo que te quedaría de verdad»</b> resta ${mc.isrMode === "sic" ? `ISR de 10% sobre la ganancia ya actualizada por inflación (así lo calcula una casa de bolsa mexicana en el SIC)` : `ISR de ${pct(mc.real.isr,0)} sobre la ganancia nominal (con broker extranjero la ganancia se acumula a tu tasa en la declaración anual)`}, la retención de EE. UU. de ${pct(mc.withholding,0)} a los dividendos de acciones${mc.withholding > 0.1 ? " (sin W-8BEN; con él baja a 10%)" : " (con W-8BEN)"} y una inflación de ${pct(mc.real.inflation,1)} al año en dólares. Son aproximaciones: tu caso fiscal (dividendos en tu declaración, crédito por la retención, pérdidas) confírmalo con un contador. ${usdmxn ? `Los pesos usan el tipo de cambio de hoy (${fx(usdmxn,2)} por dólar, Reserva Federal vía FRED, dato al ${esc(SIMD.rf.usdmxnDate || "")}). A largo plazo el peso suele perder contra el dólar más o menos lo que México tiene de inflación extra, así que en pesos de hoy el resultado se parece; en plazos cortos el tipo de cambio puede mover el resultado 20% o más para cualquier lado.` : "No tengo el tipo de cambio de hoy, así que no muestro pesos."} No incluye la comisión de tu broker ni el costo de comprar y vender.</p>`;
   if (SIMD.errors?.length) h += `<p class="note">Avisos de datos: ${esc(SIMD.errors.join("; "))}</p>`;

@@ -426,4 +426,23 @@ t("recompras netas y Monte Carlo con meses reales, retención de dividendos e IS
   assert(sic.real.p50 > ext.real.p50, "ISR sobre ganancia actualizada por inflación");
 });
 
+t("meta con fecha: probabilidad de llegar, aporte necesario y costo anual", () => {
+  let x = 100; const walk = bdays.map((_, i) => (x *= 1 + 0.012 * Math.sin(i * 0.9) + 0.0003));
+  const S = { VTI: { t: bdays, c: walk }, BND: fakeSeries(bdays, (i) => 1 + 0.00005 * i) };
+  const W = { VTI: 0.6, BND: 0.4 }, o = { years: 10, initial: 10000, monthly: 0, paths: 400, rf: 0.04, seed: 7 };
+  const sinMeta = P.monteCarlo(S, W, o);
+  assert.strictEqual(sinMeta.probGoal, null, "sin meta no hay probabilidad");
+  const facil = P.monteCarlo(S, W, { ...o, goal: 1000 }), dificil = P.monteCarlo(S, W, { ...o, goal: 1e6 });
+  assert(facil.probGoal > 0.95 && dificil.probGoal < 0.05, "meta chica casi segura, meta enorme casi imposible");
+  const meta = 40000, plan = P.goalPlan(S, W, { ...o, goal: meta });
+  assert(plan.monthly > 0 && !plan.already, "hay que aportar algo");
+  const con = P.monteCarlo(S, W, { ...o, goal: meta, monthly: plan.monthly, paths: 500 });
+  const menos = P.monteCarlo(S, W, { ...o, goal: meta, monthly: Math.max(0, plan.monthly - 60), paths: 500 });
+  assert(con.probGoal >= 0.8, "con el aporte sugerido llega en 80% de los escenarios");
+  assert(menos.probGoal < 0.8, "con bastante menos ya no llega");
+  assert(P.goalPlan(S, W, { ...o, goal: 5000 }).already, "meta menor a lo que ya tienes: no hace falta aportar");
+  assert.strictEqual(P.goalPlan(S, W, { ...o, goal: 0 }), null);
+  near(P.costOf({ VOO: 0.6, BND: 0.3, GLD: 0.1 }), 0.6 * 0.0003 + 0.3 * 0.0003 + 0.1 * 0.004, 1e-12, "costo ponderado");
+});
+
 console.log(`\n${n} pruebas OK`);
